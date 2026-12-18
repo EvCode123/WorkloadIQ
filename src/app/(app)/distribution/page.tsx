@@ -47,7 +47,7 @@ export default async function DistributionPage() {
       />
 
       <div className="mb-5 grid gap-5 lg:grid-cols-2">
-        <Card>
+        <Card data-tour="dist-busy">
           <CardHeader title="At or near capacity" description={`${overloaded.length} ${overloaded.length === 1 ? "person" : "people"} at ${t.thresholdHigh}% or more this week`} />
           <CardBody className="space-y-2.5 pt-0">
             {overloaded.length === 0 && <p className="text-sm text-muted">Nobody is near capacity this week.</p>}
@@ -56,7 +56,7 @@ export default async function DistributionPage() {
             ))}
           </CardBody>
         </Card>
-        <Card>
+        <Card data-tour="dist-available">
           <CardHeader title="Available capacity" description={`Below ${t.thresholdHealthy}% this week`} />
           <CardBody className="space-y-2.5 pt-0">
             {available.length === 0 && <p className="text-sm text-muted">No one has significant spare capacity this week.</p>}
@@ -67,7 +67,7 @@ export default async function DistributionPage() {
         </Card>
       </div>
 
-      <Card>
+      <Card data-tour="dist-rebalance">
         <CardHeader
           title="Suggested rebalancing"
           description="Only tasks that haven't started, aren't urgent and have a single assignee are considered, so handovers stay simple."

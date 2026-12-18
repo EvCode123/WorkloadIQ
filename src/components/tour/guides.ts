@@ -135,6 +135,37 @@ export const GUIDES: Guide[] = [
     ],
   },
   {
+    id: "smart-distribution",
+    title: "Use Smart Distribution",
+    summary: "Let WorkloadIQ suggest who should take new work, and spot work that could be moved to someone with more room.",
+    roles: MANAGERS,
+    steps: [
+      {
+        path: "/distribution",
+        title: "What Smart Distribution does",
+        body: "It looks at everyone's free time before a deadline, their skills, department and current workload, then suggests who could take the work. It never assigns or moves anything on its own: you always decide. (Available on the Growth and Business plans.)",
+      },
+      { target: t("dist-busy"), title: "Who's at capacity", body: "People at or near their limit this week. Avoid giving them more work, or consider moving some of theirs." },
+      { target: t("dist-available"), title: "Who has room", body: "People with spare hours this week, and how many hours they have free." },
+      { target: t("new-task"), title: "Get suggestions for a new task", body: "Click New task with suggestions.", advance: "click" },
+      { target: "#title", title: "Describe the work", body: "Add a name, an estimate in hours and a deadline. The better the estimate and deadline, the better the suggestions. Adding required skills helps too." },
+      { target: t("suggest-button"), title: "Ask for suggestions", body: "Click Suggest assignees.", advance: "click" },
+      {
+        target: t("suggestion-list"),
+        title: "Read the suggestions",
+        body: "People are ranked best fit first. Each card shows their workload now → after taking this task, their free hours, the reasons they fit (green) and anything to watch out for (orange).",
+      },
+      { target: t("suggestion-assign"), title: "Pick someone", body: "Click Assign on the person you choose. You can pick more than one, or ignore the suggestions and choose anyone under Assigned to." },
+      { target: t("task-save"), title: "Save the task", body: "Click Create task. The person is notified and their workload updates straight away." },
+      {
+        path: "/distribution",
+        target: t("dist-rebalance"),
+        title: "Rebalance existing work",
+        body: "When someone is overloaded, this lists tasks that could move to someone with more room, showing both people's workload before and after. Click Review & move on a suggestion, then Approve move. Talk to the people involved first.",
+      },
+    ],
+  },
+  {
     id: "who-has-room",
     title: "See who has room for more work",
     summary: "Find people with free time this week and in the weeks ahead.",

@@ -1,5 +1,5 @@
 "use client";
-import { ArrowRight, CalendarOff, CircleCheckBig, Compass, ListPlus, Search, UserPlus, type LucideIcon } from "lucide-react";
+import { ArrowRight, CalendarOff, CircleCheckBig, Compass, ListPlus, Search, Shuffle, UserPlus, type LucideIcon } from "lucide-react";
 import { useTour } from "@/components/tour/tour-provider";
 import { Card } from "@/components/ui/card";
 
@@ -9,6 +9,7 @@ const ICONS: Record<string, LucideIcon> = {
   "time-off": CalendarOff,
   "update-progress": CircleCheckBig,
   "who-has-room": Search,
+  "smart-distribution": Shuffle,
 };
 
 export function HelpGuides({ guides }: { guides: { id: string; title: string; summary: string; steps: number }[] }) {

@@ -201,13 +201,13 @@ export function TaskFormModal({
             </div>
           ) : (
             <>
-              <Button type="button" variant="soft" size="sm" className="mt-3 w-full" onClick={suggest} loading={suggesting}>
+              <Button type="button" variant="soft" size="sm" className="mt-3 w-full" onClick={suggest} loading={suggesting} data-tour="suggest-button">
                 {!suggesting && <Sparkles className="h-3.5 w-3.5" />} Suggest assignees
               </Button>
               {recError && <p className="mt-2 text-xs text-st-high-ink">{recError}</p>}
               {recs && recs.length === 0 && <p className="mt-3 text-xs text-muted">No active employees with available capacity were found.</p>}
               {recs && recs.length > 0 && (
-                <ul className="-mr-1 mt-3 max-h-[480px] space-y-2.5 overflow-y-auto pr-1 scrollbar-thin">
+                <ul className="-mr-1 mt-3 max-h-[480px] space-y-2.5 overflow-y-auto pr-1 scrollbar-thin" data-tour="suggestion-list">
                   {recs.map((r) => {
                     const chosen = assignees.includes(r.employeeId);
                     return (
@@ -242,6 +242,7 @@ export function TaskFormModal({
                           size="sm"
                           variant={chosen ? "secondary" : "outline"}
                           className="mt-2.5 w-full"
+                          data-tour="suggestion-assign"
                           onClick={() => setAssignees((a) => (chosen ? a.filter((x) => x !== r.employeeId) : [...a, r.employeeId]))}
                         >
                           {chosen ? <><UserCheck className="h-3.5 w-3.5" /> Added — click to remove</> : <><Plus className="h-3.5 w-3.5" /> Assign {r.name.split(" ")[0]}</>}
