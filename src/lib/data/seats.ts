@@ -2,9 +2,8 @@ import "server-only";
 import { createClient } from "@/lib/supabase/server";
 
 /**
- * Active employees that use a paid seat. Owners (the founder and any co-owners)
- * never use a seat, even when they also have an employee record. The database
- * function is the same one the seat-limit trigger uses.
+ * Seats in use: every active employee, owners and co-owners included. The
+ * database function is the same one the seat-limit trigger uses.
  */
 export async function seatsUsed(companyId: string): Promise<number> {
   const supabase = await createClient();

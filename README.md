@@ -232,10 +232,9 @@ The engine lives in `src/lib/workload/` (`npm test` covers it).
 
 Owners can invite someone as a **co-owner** (Settings → Members & invitations → *Invite them as* → **Co-owner**), or make an existing member one from their role menu. Co-owners can do everything the founder can, including billing, members and settings.
 
-- **Free:** owners never use a seat. An employee record linked to an owner's login doesn't count toward the plan's active-employee limit (`seats_used()` in the database is the single place seats are counted; the limit trigger, the Employees page and Billing all use it).
+- **Seats:** a co-owner uses a seat like every other active employee. `seats_used()` in the database is the single place seats are counted; the limit trigger, the Employees page and Billing all use it.
 - **Limits:** up to 5 owners per workspace. Only owners can invite or promote co-owners, and only owners can change or remove them.
 - **The founder** (the person who created the workspace) can't be demoted or removed, and is the only one who can delete the workspace. Co-owners can leave from their profile settings.
-- Turning a co-owner back into a non-owner needs a free seat, because their employee record starts counting again.
 
 ---
 

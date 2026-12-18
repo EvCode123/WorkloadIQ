@@ -289,7 +289,7 @@ const INVITE_ROLES = [
   { value: "employee", label: "Employee", description: "Sees and updates their own tasks and workload. Uses a seat.", ownerOnly: false },
   { value: "manager", label: "Manager", description: "Assigns and manages tasks and projects, views workload and reports. Uses a seat.", ownerOnly: false },
   { value: "admin", label: "Administrator", description: "Everything a manager can do, plus employees, settings and invitations. Uses a seat.", ownerOnly: true },
-  { value: "owner", label: "Co-owner", description: "Can do everything you can, including billing. Doesn't use a seat, so it doesn't add to your plan's cost.", ownerOnly: true },
+  { value: "owner", label: "Co-owner", description: "Can do everything you can, including billing, members and settings. Uses a seat.", ownerOnly: true },
 ] as const;
 
 export function InviteForm({
@@ -337,7 +337,6 @@ export function InviteForm({
               >
                 <span className="flex items-center justify-between gap-2 text-sm font-medium">
                   {r.label}
-                  {r.value === "owner" && <span className="rounded-full bg-st-low-soft px-2 py-0.5 text-[11px] font-medium text-st-low-ink">Free · no seat</span>}
                 </span>
                 <span className="mt-0.5 block text-xs text-muted">{r.description}</span>
               </button>

@@ -133,7 +133,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
               </div>
             )}
           </div>
-          <Usage label="Active employees (owners are free)" used={employees ?? 0} limit={sub.seat_limit} />
+          <Usage label="Active employees" used={employees ?? 0} limit={sub.seat_limit} />
           <Usage label="Active projects" used={projects ?? 0} limit={sub.project_limit} />
         </CardBody>
       </Card>

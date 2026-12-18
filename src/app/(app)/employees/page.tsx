@@ -20,7 +20,7 @@ export default async function EmployeesPage({ searchParams }: { searchParams: Pr
   const rows = buildTeamRows(data);
   const active = await seatsUsed(ctx.company.id);
   const canAdd = isAdminRole(ctx.role);
-  const seatInfo = `${active} of ${ctx.subscription.seat_limit} active seats used on your ${ctx.company.is_demo ? "demo" : ctx.plan.name} plan (owners are free).`;
+  const seatInfo = `${active} of ${ctx.subscription.seat_limit} active seats used on your ${ctx.company.is_demo ? "demo" : ctx.plan.name} plan.`;
   const t = ctx.engineSettings;
 
   const addButton = canAdd ? (

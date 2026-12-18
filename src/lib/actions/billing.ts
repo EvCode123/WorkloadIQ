@@ -27,7 +27,7 @@ async function guard(): Promise<{ ctx: AppContext; stripe: Stripe } | { error: s
   return { ctx, stripe };
 }
 
-/** Seats in use (owners are free). */
+/** Active employees (every one uses a seat, owners included). */
 const activeEmployees = seatsUsed;
 
 function stripeMessage(e: unknown): string {

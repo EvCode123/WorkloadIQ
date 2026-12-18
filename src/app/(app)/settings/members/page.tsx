@@ -68,7 +68,7 @@ export default async function MembersPage({ searchParams }: { searchParams: Prom
         <CardBody className="text-xs text-muted">
           <p className="font-medium text-fg">What each role can do</p>
           <ul className="mt-2 grid gap-1.5 sm:grid-cols-2">
-            <li><b>Owner / co-owner</b> — everything, including billing and company settings. Owners don&apos;t use a seat, so they don&apos;t add to your plan&apos;s cost (up to 5 per workspace). Only the founder can delete the workspace.</li>
+            <li><b>Owner / co-owner</b> — everything, including billing and company settings. Up to 5 per workspace. Only the founder can delete the workspace.</li>
             <li><b>Administrator</b> — employees, departments, projects, tasks, reports, workload rules and invitations.</li>
             <li><b>Manager</b> — assign and manage tasks and projects, view workload and reports{hasFeature(ctx, "manager_scopes") ? " (optionally limited to chosen departments)" : ""}.</li>
             <li><b>Employee</b> — sees and updates their own tasks, comments, and their own workload.</li>

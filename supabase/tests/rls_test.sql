@@ -58,12 +58,11 @@ insert into public.tasks (company_id, title, estimated_hours, created_by)
 insert into ids select 'task1', id from public.tasks where title = 'Write copy';
 insert into ids select 'task2', id from public.tasks where title = 'Private manager task';
 
--- Seat limit (free = 3 seats; the owner's own record is free, Carol uses 1) ------
+-- Seat limit (free = 3 active employees, owners included; we have 2) -----------
 insert into public.employees (company_id, full_name) select v, 'Third Person' from ids where k='acme';
-insert into public.employees (company_id, full_name) select v, 'Fourth Person' from ids where k='acme';
-select pg_temp.check(public.seats_used((select v from ids where k='acme')) = 3, 'owner does not use a seat (3 of 3 used by others)');
+select pg_temp.check(public.seats_used((select v from ids where k='acme')) = 3, 'owner uses a seat too (3 of 3)');
 do $$ begin
-  insert into public.employees (company_id, full_name) select v, 'Fifth Person' from ids where k='acme';
+  insert into public.employees (company_id, full_name) select v, 'Fourth Person' from ids where k='acme';
   raise exception 'ASSERTION FAILED: seat limit not enforced';
 exception when others then
   if sqlerrm like 'ASSERTION%' then raise; end if;
@@ -366,18 +365,25 @@ select pg_temp.expect_error(
   '%row-level security%', 'an administrator cannot invite a co-owner');
 
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
-create temp table seats_before on commit drop as select public.seats_used((select v from ids where k='acme')) n;
-grant select on seats_before to authenticated;
 insert into public.invitations (company_id, email, role, token_hash, invited_by)
   select v, 'erin@acme.test', 'owner', encode(sha256(convert_to('erin-token', 'UTF8')), 'hex'), auth.uid() from ids where k='acme';
 select pg_temp.check(true, 'owner invites a co-owner');
 
+-- Co-owners use a seat like everyone else: with seats full, accepting fails.
+select pg_temp.as_admin();
+update public.subscriptions set seat_limit = public.seats_used((select v from ids where k='acme')) where company_id = (select v from ids where k='acme');
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000e');
--- Acme is at or over its Free seat limit here, but owners don't need a seat.
-select pg_temp.check(public.accept_invitation('erin-token') = (select v from ids where k='acme'), 'co-owner accepts even when seats are full');
+select pg_temp.expect_error($q$select public.accept_invitation('erin-token')$q$, 'SEAT_LIMIT%', 'a co-owner needs a free seat');
+select pg_temp.as_admin();
+update public.subscriptions set seat_limit = 100 where company_id = (select v from ids where k='acme');
+create temp table seats_before on commit drop as select public.seats_used((select v from ids where k='acme')) n;
+grant select on seats_before to authenticated;
+
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000e');
+select pg_temp.check(public.accept_invitation('erin-token') = (select v from ids where k='acme'), 'co-owner accepts the invitation');
 select pg_temp.check(public.is_owner((select v from ids where k='acme')), 'erin is an owner');
 select pg_temp.check(exists (select 1 from public.employees where user_id = '00000000-0000-0000-0000-00000000000e'), 'co-owner gets an employee record');
-select pg_temp.check(public.seats_used((select v from ids where k='acme')) = (select n from seats_before), 'co-owner does not use a seat');
+select pg_temp.check(public.seats_used((select v from ids where k='acme')) = (select n from seats_before) + 1, 'co-owner uses a seat');
 select pg_temp.expect_error(
   $q$update public.company_memberships set role = 'manager' where user_id = '00000000-0000-0000-0000-00000000000a'$q$,
   '%founder%', 'a co-owner cannot demote the founder');
@@ -398,17 +404,9 @@ select pg_temp.expect_error(
   $q$update public.company_memberships set role = 'owner' where user_id = '00000000-0000-0000-0000-00000000000c'$q$,
   'Only an owner%', 'an administrator cannot make someone a co-owner');
 
-select pg_temp.as_admin();
-update public.subscriptions set seat_limit = (select n from seats_before) where company_id = (select v from ids where k='acme');
-select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
-select pg_temp.expect_error(
-  $q$update public.company_memberships set role = 'manager' where user_id = '00000000-0000-0000-0000-00000000000e'$q$,
-  'SEAT_LIMIT%', 'demoting a co-owner needs a free seat');
-select pg_temp.as_admin();
-update public.subscriptions set seat_limit = 100 where company_id = (select v from ids where k='acme');
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
 update public.company_memberships set role = 'manager' where user_id = '00000000-0000-0000-0000-00000000000e';
-select pg_temp.check(public.seats_used((select v from ids where k='acme')) = (select n from seats_before) + 1, 'a demoted co-owner uses a seat again');
+select pg_temp.check(public.seats_used((select v from ids where k='acme')) = (select n from seats_before) + 1, 'changing a co-owner''s role doesn''t change seats');
 update public.company_memberships set role = 'owner' where user_id = '00000000-0000-0000-0000-00000000000e';
 select pg_temp.check((select role from public.company_memberships where user_id = '00000000-0000-0000-0000-00000000000e') = 'owner', 'an owner can make a member a co-owner');
 

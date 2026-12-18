@@ -218,7 +218,7 @@ export const GUIDES: Guide[] = [
   {
     id: "invite-co-owner",
     title: "Invite an employee or a co-owner",
-    summary: "Give someone a login as an employee, or as a co-owner who can do everything you can, at no extra cost.",
+    summary: "Give someone a login as an employee, or as a co-owner who can do everything you can.",
     roles: ["owner"],
     steps: [
       {
@@ -234,8 +234,8 @@ export const GUIDES: Guide[] = [
       },
       {
         target: t("invite-role-owner"),
-        title: "Co-owners are free",
-        body: "Owners don't use a seat, so a co-owner doesn't add to your plan's cost, even if they also take on tasks. A workspace can have up to 5 owners. Click Co-owner to select it.",
+        title: "Choose Co-owner",
+        body: "A co-owner uses a seat on your plan, like any other member. A workspace can have up to 5 owners. Click Co-owner to select it.",
         advance: "click",
       },
       {

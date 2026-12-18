@@ -90,7 +90,7 @@ export function MembersTable({
                     aria-label={`Role for ${m.name}`}
                     onChange={(e) => {
                       const role = e.target.value;
-                      if (role === "owner" && !confirm(`Make ${m.name} a co-owner? They'll be able to do everything you can, including billing and managing other members. Owners don't use a paid seat.`)) {
+                      if (role === "owner" && !confirm(`Make ${m.name} a co-owner? They'll be able to do everything you can, including billing and managing other members.`)) {
                         e.target.value = m.role;
                         return;
                       }
