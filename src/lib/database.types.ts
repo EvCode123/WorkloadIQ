@@ -527,6 +527,11 @@ isOneToOne: false
 "can_view_task":
 { Args: { "tid": string }; Returns: boolean
                            },
+"colleague_directory":
+{ Args: { "p_company": string }; Returns: {
+              "full_name": string,"id": string,"job_title": string
+            }[]
+                           },
 "create_company":
 { Args: { "p_add_self_as_employee"?: boolean,"p_company_size"?: string,"p_employee_count"?: number,"p_industry"?: string,"p_is_demo"?: boolean,"p_job_title"?: string,"p_name": string,"p_timezone"?: string,"p_weekly_hours"?: number }; Returns: string
                            },
@@ -552,6 +557,14 @@ isOneToOne: false
                            },
 "log_activity":
 { Args: { "p_action": string,"p_company_id": string,"p_entity_id": string,"p_entity_type": string,"p_summary": string }; Returns: undefined
+                           },
+"manages_user":
+{ Args: { "other": string }; Returns: boolean
+                           },
+"member_names":
+{ Args: { "p_company": string }; Returns: {
+              "full_name": string,"user_id": string
+            }[]
                            },
 "member_role":
 { Args: { "cid": string }; Returns: Database["public"]['Enums']["member_role"]

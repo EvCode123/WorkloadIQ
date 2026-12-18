@@ -43,10 +43,11 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
       : Promise.resolve({ data: [] as { id: string; summary: string; created_at: string }[] }),
   ]);
   const authorIds = [...new Set((comments ?? []).map((c) => c.author_id).filter((x): x is string => !!x))];
-  const { data: authors } = authorIds.length
-    ? await supabase.from("profiles").select("id, full_name, email").in("id", authorIds)
-    : { data: [] as { id: string; full_name: string | null; email: string | null }[] };
-  const authorName = new Map((authors ?? []).map((a) => [a.id, a.full_name || a.email?.split("@")[0] || "Teammate"]));
+  // Display names only (works for every role; no emails are exposed).
+  const { data: members } = authorIds.length
+    ? await supabase.rpc("member_names", { p_company: ctx.company.id })
+    : { data: [] as { user_id: string; full_name: string }[] };
+  const authorName = new Map((members ?? []).map((a) => [a.user_id, a.full_name || "Teammate"]));
 
   const project = task.projectId ? data.projects.find((p) => p.id === task.projectId) : undefined;
   const people = new Map(data.analysis.employees.map((e) => [e.id, e]));

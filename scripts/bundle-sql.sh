@@ -14,7 +14,9 @@ out=supabase/setup.sql
 --   Run it ONCE, on an empty project. It creates every table, the Row Level
 --   Security policies, functions, triggers and plan limits the app needs.
 --
--- This file is the four files in supabase/migrations/ joined in order.
+-- This file is all the files in supabase/migrations/ joined in order. If you
+-- already ran an older setup.sql, run only the newer migration files instead
+-- (each one is safe to run on an existing database).
 -- If you use the Supabase CLI instead, run `npx supabase db push` and skip this.
 -- Regenerate with: npm run db:bundle
 -- =============================================================================

@@ -187,11 +187,21 @@ insert into public.task_comments (company_id, task_id, author_id, body)
 with u as (update public.company_memberships set role = 'owner' where user_id = auth.uid() returning 1) select 1;
 select pg_temp.check(public.member_role((select v from ids where k='acme')) = 'employee', 'employee cannot self-promote');
 
+-- Employee privacy: own record only; colleagues by name only
+select pg_temp.check((select count(*) from public.employees) = 1, 'employee reads only own employee record');
+select pg_temp.check((select count(*) from public.employees where email is not null and user_id <> auth.uid()) = 0, 'employee cannot read colleagues emails');
+select pg_temp.check((select count(*) from public.profiles) = 1, 'employee reads only own profile');
+select pg_temp.check((select count(*) from public.colleague_directory((select v from ids where k='acme'))) >= 2, 'employee sees colleague names (' || (select string_agg(full_name, ', ') from public.colleague_directory((select v from ids where k='acme'))) || ')');
+select pg_temp.check((select count(*) from public.member_names((select v from ids where k='acme'))) >= 2, 'employee sees member display names');
+select pg_temp.check((select count(*) from public.colleague_directory((select v from ids where k='globex'))) = 0, 'no names from other companies');
+
 -- Completing a task notifies the creator
 update public.tasks set status = 'completed' where id = (select v from ids where k='task1');
 
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
 select pg_temp.check((select count(*) from public.notifications where type = 'comment') = 1, 'comment notification for creator');
+select pg_temp.check((select count(*) from public.profiles where id = '00000000-0000-0000-0000-00000000000c') = 1, 'owner can read team member profile');
+select pg_temp.check((select count(*) from public.employees) = (select count(*) from public.colleague_directory((select v from ids where k='acme'))), 'owner reads all employee records');
 select pg_temp.check((select count(*) from public.notifications where type = 'task_completed') = 1, 'completion notification for creator');
 select pg_temp.check((select completed_at is not null and progress = 100 from public.tasks where id = (select v from ids where k='task1')), 'completion fields set');
 select pg_temp.check((select count(*) from public.activity_log) >= 5, 'activity recorded');
@@ -234,7 +244,7 @@ select pg_temp.as_admin();
 update public.tasks set status = 'in_progress' where id = (select v from ids where k='task1');
 select pg_temp.check(public.generate_deadline_notifications() >= 1, 'deadline job runs');
 select pg_temp.check(public.generate_deadline_notifications() >= 1, 'deadline job idempotent');
-select pg_temp.check((select count(*) from public.notifications where type = 'overdue') = 1, 'one overdue notification (deduped)');
+select pg_temp.check((select count(*) from public.notifications where type = 'overdue' and company_id = (select v from ids where k='acme')) = 1, 'one overdue notification (deduped)');
 
 -- Anonymous access ----------------------------------------------------------------
 set local role anon;

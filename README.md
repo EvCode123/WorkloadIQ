@@ -77,7 +77,8 @@ Only variables prefixed `NEXT_PUBLIC_` reach the browser. Those are the app URL,
 1. Create a project at [supabase.com](https://supabase.com).
 2. Apply the migrations **in filename order**. Pick one method:
    - **CLI (recommended):** `npx supabase login`, then `npx supabase link --project-ref <ref>`, then `npx supabase db push`.
-   - **SQL editor (easiest):** open `supabase/setup.sql`, copy the whole file, paste it into **SQL Editor → New query** and press **Run**. Do this once, on a new, empty project. The file is the four migrations below joined together (`npm run db:bundle` regenerates it).
+   - **SQL editor (easiest):** open `supabase/setup.sql`, copy the whole file, paste it into **SQL Editor → New query** and press **Run**. Do this once, on a new, empty project. The file is the migrations below joined together (`npm run db:bundle` regenerates it).
+   - **Updating a project you already set up:** run only the migration files added since, e.g. `supabase/migrations/20261219000005_employee_privacy.sql`, the same way. Each is safe to run more than once.
    - **SQL editor, file by file:** paste and run each file in `supabase/migrations/` one at a time, in this order:
      1. `20261218000001_schema.sql`: tables, indexes, constraints
      2. `20261218000002_security.sql`: Row Level Security policies and role helpers
@@ -176,6 +177,15 @@ Snapshots are also recorded whenever someone opens the dashboard.
 - "Overdue" is derived from the deadline in the company's time zone.
 
 The engine lives in `src/lib/workload/` (`npm test` covers it).
+
+## Employee accounts
+
+A boss adds someone on **Employees**, opens their page and clicks **Invite to workspace** (role *Employee* is preselected). When the person accepts, their login is linked to that employee profile and they land on **My work**. Employees only see:
+
+- their own tasks (and projects, with figures limited to their tasks), their own workload and time off, notifications and their profile settings;
+- colleagues' **names and job titles** where needed (co-assignees, "waiting on", comment authors), never colleagues' emails, hours, skills, workload or time off.
+
+Manager pages (Employees, Workload, Capacity, Distribution, Bottlenecks, Intelligence, Reports, workspace settings) redirect employees to My work, and the database enforces the same limits with Row Level Security.
 
 ## My work (everyone's homepage)
 

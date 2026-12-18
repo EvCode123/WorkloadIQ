@@ -1,7 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
-import type { AppContext } from "@/lib/data/context";
+import { isManagerRole, type AppContext } from "@/lib/data/context";
 import { todayInTimeZone } from "@/lib/workload/dates";
 import {
   analyzeCompany,
@@ -43,7 +43,7 @@ export interface CompanyData {
  * receives their own tasks) and runs the workload engine on it.
  */
 export const loadCompanyData = cache(async (ctx: AppContext): Promise<CompanyData> =>
-  fetchCompanyData(await createClient(), ctx.company, ctx.engineSettings),
+  fetchCompanyData(await createClient(), ctx.company, ctx.engineSettings, { namesOnly: !isManagerRole(ctx.role) }),
 );
 
 type AnyClient = SupabaseClient<Database>;
@@ -53,6 +53,7 @@ export async function fetchCompanyData(
   supabase: AnyClient,
   company: { id: string; timezone: string },
   engineSettings: EngineSettings,
+  opts: { namesOnly?: boolean } = {},
 ): Promise<CompanyData> {
   const cid = company.id;
 
@@ -68,7 +69,11 @@ export async function fetchCompanyData(
     supabase.from("task_skills").select("task_id, skill_id").eq("company_id", cid),
   ]);
 
-  const firstError = [emps, depts, projs, tasks, assigns].find((r) => r.error)?.error;
+  // Employees can read only their own employee record (RLS). Colleagues they work
+  // with are shown by name, from a lookup that returns names and job titles only.
+  const directory = opts.namesOnly ? await supabase.rpc("colleague_directory", { p_company: cid }) : null;
+
+  const firstError = [emps, depts, projs, tasks, assigns, ...(directory ? [directory] : [])].find((r) => r.error)?.error;
   if (firstError) {
     console.error("loadCompanyData failed", firstError);
     throw new Error("Could not load company data.");
@@ -90,6 +95,25 @@ export async function fetchCompanyData(
     userId: e.user_id,
     createdAt: e.created_at,
   }));
+  if (directory?.data) {
+    const known = new Set(employees.map((e) => e.id));
+    for (const d of directory.data) {
+      if (known.has(d.id)) continue;
+      // Name-only entry: no email, hours or status are available to this user.
+      employees.push({
+        id: d.id,
+        fullName: d.full_name,
+        jobTitle: d.job_title ?? null,
+        departmentId: null,
+        weeklyHours: 0,
+        status: "active",
+        email: null,
+        userId: null,
+        createdAt: "",
+      });
+    }
+    employees.sort((a, b) => a.fullName.localeCompare(b.fullName));
+  }
 
   const taskRows = (tasks.data ?? []).map((t) => ({
     id: t.id,
