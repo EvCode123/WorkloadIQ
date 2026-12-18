@@ -220,6 +220,14 @@ The engine lives in `src/lib/workload/` (`npm test` covers it).
 
 ---
 
+## Welcome tour and Help
+
+- **Welcome tour:** new accounts see a short tour (up to 20 steps, fewer for employees) the first time they open the app. Finishing or closing it is remembered on the user's account (`tour_completed_at` in the auth user's metadata), so it isn't shown again. Accounts created before the tour existed don't get it automatically.
+- **Help page:** under **Help** in the sidebar. Anyone can restart the tour there, and it lists step-by-step guides that open the right page and highlight each thing to click.
+- **Adding a guide:** guides live in `src/components/tour/guides.ts`. Each step points at an element marked with `data-tour="…"` (or an input id). If that element isn't on screen, the step is shown as a plain card instead.
+
+---
+
 ## Employee accounts
 
 A boss adds someone on **Employees**, opens their page and clicks **Invite to workspace** (role *Employee* is preselected). When the person accepts, their login is linked to that employee profile and they land on **My work**. Employees only see:

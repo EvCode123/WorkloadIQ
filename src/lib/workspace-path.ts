@@ -19,6 +19,7 @@ export const APP_ROOTS = [
   "notifications",
   "settings",
   "billing",
+  "help",
 ] as const;
 
 /** API routes that act on the active workspace. */

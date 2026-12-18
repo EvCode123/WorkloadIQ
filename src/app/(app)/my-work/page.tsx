@@ -128,7 +128,7 @@ export default async function MyWorkPage({ searchParams }: { searchParams: Promi
       </div>
 
       {/* Legend + counts, doubles as jump links */}
-      <nav aria-label="Urgency levels" className="mb-5 flex flex-wrap gap-2">
+      <nav aria-label="Urgency levels" className="mb-5 flex flex-wrap gap-2" data-tour="urgency-legend">
         {LEVELS.map((l) => (
           <a
             key={l}

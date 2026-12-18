@@ -65,6 +65,7 @@ export function Topbar({ sections, planName, companies, activeCompanyId, user, r
 
         <div ref={companyRef} className="relative min-w-0 shrink">
           <button
+            data-tour="workspace"
             onClick={() => setCompanyOpen((o) => !o)}
             className="flex max-w-full items-center sm:max-w-[260px] gap-2 rounded-lg px-2.5 py-1.5 text-left hover:bg-surface-3"
             aria-haspopup="menu"
@@ -107,8 +108,8 @@ export function Topbar({ sections, planName, companies, activeCompanyId, user, r
         </div>
 
         <div className="ml-auto flex items-center gap-1">
-          <div className="mr-1"><CommandSearch sections={sections} /></div>
-          <ThemeToggle />
+          <div className="mr-1" data-tour="search"><CommandSearch sections={sections} /></div>
+          <span className="inline-flex" data-tour="theme"><ThemeToggle /></span>
           <Link
             href="/notifications"
             className="relative inline-flex h-9 w-9 items-center justify-center rounded-lg text-muted hover:bg-surface-3 hover:text-fg"

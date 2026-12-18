@@ -5,6 +5,7 @@ import {
   BarChart3,
   CircleCheckBig,
   CalendarRange,
+  CircleHelp,
   Bell,
   Brain,
   CreditCard,
@@ -40,6 +41,7 @@ const ICONS: Record<NavIcon, LucideIcon> = {
   settings: Settings,
   billing: CreditCard,
   me: UserRound,
+  help: CircleHelp,
 };
 
 export function SidebarContent({ sections, planName, onNavigate }: { sections: NavSection[]; planName: string; onNavigate?: () => void }) {
@@ -64,6 +66,7 @@ export function SidebarContent({ sections, planName, onNavigate }: { sections: N
                     <Link
                       href={item.href}
                       onClick={onNavigate}
+                      data-tour={`nav-${item.icon}`}
                       className={cn(
                         "group flex items-center gap-3 rounded-lg px-3 py-2 text-[13.5px] font-medium transition-colors",
                         active ? "bg-white/[0.09] text-white" : "text-white/65 hover:bg-white/[0.05] hover:text-white",

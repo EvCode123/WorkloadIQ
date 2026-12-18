@@ -1,11 +1,14 @@
 import { redirect } from "next/navigation";
 import { FlaskConical } from "lucide-react";
-import { requireContext, requestedAppPath, hasFeature, isAdminRole, isManagerRole } from "@/lib/data/context";
+import { requireContext, requestedAppPath, hasFeature, isAdminRole, isManagerRole, getUser } from "@/lib/data/context";
+import { TourProvider } from "@/components/tour/tour-provider";
 import { Link, WorkspaceProvider } from "@/components/workspace";
 import { createClient } from "@/lib/supabase/server";
 import { Sidebar } from "@/components/layout/sidebar";
 import { Topbar } from "@/components/layout/topbar";
 import type { NavSection } from "@/components/layout/nav";
+
+const TOUR_LAUNCHED = "2026-12-18T00:00:00Z";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const ctx = await requireContext();
@@ -54,13 +57,18 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       { label: "Notifications", href: "/notifications", icon: "notifications", badge: unread ?? 0 },
       { label: "Settings", href: "/settings", icon: "settings" },
       ...(ctx.role === "owner" ? [{ label: "Billing", href: "/billing", icon: "billing" as const }] : []),
+      { label: "Help", href: "/help", icon: "help" },
     ],
   });
 
   const name = ctx.profile?.full_name || ctx.user.email.split("@")[0];
+  // The welcome tour starts on its own once, for accounts created since it was added.
+  const authUser = await getUser();
+  const autoTour = Boolean(authUser && !authUser.user_metadata?.tour_completed_at && authUser.created_at >= TOUR_LAUNCHED);
 
   return (
     <WorkspaceProvider base={ctx.base}>
+    <TourProvider role={ctx.role} autoStart={autoTour}>
     <div className="min-h-screen">
       <Sidebar sections={sections} planName={ctx.company.is_demo ? "Demo workspace" : ctx.plan.name} />
       <div className="lg:pl-[248px]">
@@ -89,6 +97,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <main className="mx-auto w-full max-w-[1400px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">{children}</main>
       </div>
     </div>
+    </TourProvider>
     </WorkspaceProvider>
   );
 }

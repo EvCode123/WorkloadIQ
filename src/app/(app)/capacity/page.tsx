@@ -137,7 +137,7 @@ export default async function CapacityPage({ searchParams }: { searchParams: Pro
         </Card>
       ) : (
         <Card className="overflow-x-auto">
-          <table className="w-full min-w-[720px] border-separate border-spacing-0 text-sm">
+          <table className="w-full min-w-[720px] border-separate border-spacing-0 text-sm" data-tour="capacity-grid">
             <caption className="sr-only">Workload percentage per person per week</caption>
             <thead className="text-left text-xs text-muted">
               <tr>

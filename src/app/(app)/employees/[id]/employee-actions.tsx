@@ -31,7 +31,7 @@ export function EmployeeActions({
   return (
     <div className="flex flex-wrap gap-2">
       {canInvite && (
-        <Link href={`/settings/members?invite=${encodeURIComponent(initial.email ?? "")}&employee=${initial.id}`} className={buttonClasses("secondary")}>
+        <Link href={`/settings/members?invite=${encodeURIComponent(initial.email ?? "")}&employee=${initial.id}`} className={buttonClasses("secondary")} data-tour="invite">
           <Send className="h-4 w-4" /> Invite to workspace
         </Link>
       )}

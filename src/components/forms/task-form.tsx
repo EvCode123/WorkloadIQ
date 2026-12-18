@@ -172,6 +172,7 @@ export function TaskFormModal({
           <Field label="Required skills" optional tip="Smart Distribution favours people with these skills.">
             <ChipSelect name="skillIds" options={skills.map((s) => ({ value: s.id, label: s.name }))} value={skillIds} onChange={setSkillIds} emptyText="No skills defined yet." />
           </Field>
+          <div data-tour="task-assignees">
           <Field label="Assigned to" error={fe.assigneeIds} tip="Assign one or more people. The percentage is each person's current workload.">
             <ChipSelect
               name="assigneeIds"
@@ -182,10 +183,11 @@ export function TaskFormModal({
               searchable
             />
           </Field>
+          </div>
         </div>
 
         {/* Smart Distribution panel */}
-        <aside className="rounded-2xl border border-border bg-surface-2 p-4 lg:self-start">
+        <aside className="rounded-2xl border border-border bg-surface-2 p-4 lg:self-start" data-tour="task-suggestions">
           <div className="flex items-center gap-2">
             <Sparkles className="h-4 w-4 text-accent" />
             <h3 className="text-sm font-semibold">Smart Distribution</h3>
@@ -255,7 +257,7 @@ export function TaskFormModal({
 
         <div className="flex justify-end gap-2 border-t border-border pt-4 lg:col-span-2">
           <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>
-          <SubmitButton pendingText="Saving…">{initial ? "Save changes" : "Create task"}</SubmitButton>
+          <span className="inline-flex" data-tour="task-save"><SubmitButton pendingText="Saving…">{initial ? "Save changes" : "Create task"}</SubmitButton></span>
         </div>
       </form>
     </Modal>

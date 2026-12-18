@@ -249,3 +249,10 @@
     transition-duration: 0.001ms !important;
   }
 }
+
+/* Guided tour: element highlighted inside an open dialog. */
+.tour-target {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+  border-radius: 8px;
+}

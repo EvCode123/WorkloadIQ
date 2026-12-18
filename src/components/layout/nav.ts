@@ -13,7 +13,8 @@ export type NavIcon =
   | "notifications"
   | "settings"
   | "billing"
-  | "me";
+  | "me"
+  | "help";
 
 export interface NavItem {
   label: string;

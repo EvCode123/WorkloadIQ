@@ -87,7 +87,7 @@ export function EmployeeFormModal({
         </Field>
         <div className="flex justify-end gap-2 border-t border-border pt-4">
           <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>
-          <SubmitButton pendingText="Saving…">{initial ? "Save changes" : "Add employee"}</SubmitButton>
+          <span className="inline-flex" data-tour="employee-save"><SubmitButton pendingText="Saving…">{initial ? "Save changes" : "Add employee"}</SubmitButton></span>
         </div>
       </form>
     </Modal>

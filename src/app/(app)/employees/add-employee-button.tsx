@@ -36,7 +36,7 @@ export function AddEmployeeButton(props: {
   }
   return (
     <>
-      <Button onClick={() => setOpen(true)}>
+      <Button onClick={() => setOpen(true)} data-tour="add-employee">
         <UserPlus className="h-4 w-4" /> Add employee
       </Button>
       {open && <EmployeeFormModal open onClose={() => setOpen(false)} departments={props.departments} skills={props.skills} defaultWeeklyHours={props.defaultWeeklyHours} seatInfo={props.seatInfo} />}

@@ -27,7 +27,7 @@ export function NewTaskButton({
   const [open, setOpen] = useState(!!autoOpen);
   return (
     <>
-      <Button size={size} onClick={() => setOpen(true)}>
+      <Button size={size} onClick={() => setOpen(true)} data-tour="new-task">
         <Plus className="h-4 w-4" /> {label}
       </Button>
       {open && <TaskFormModal open onClose={() => setOpen(false)} defaultProjectId={defaultProjectId} {...options} />}

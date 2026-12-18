@@ -85,11 +85,11 @@ export function TimeOffManager({
             </Field>
             <div className="flex justify-end gap-2">
               <Button type="button" variant="ghost" size="sm" onClick={() => setAdding(false)}>Cancel</Button>
-              <SubmitButton size="sm">Save</SubmitButton>
+              <span className="inline-flex" data-tour="time-off-save"><SubmitButton size="sm">Save</SubmitButton></span>
             </div>
           </form>
         ) : (
-          <Button variant="outline" size="sm" onClick={() => setAdding(true)}>
+          <Button variant="outline" size="sm" onClick={() => setAdding(true)} data-tour="add-time-off">
             <Plus className="h-3.5 w-3.5" /> Add time off
           </Button>
         ))}

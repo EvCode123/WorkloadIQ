@@ -58,7 +58,7 @@ export function MyTaskCard({ task }: { task: MyTask }) {
   const done = status === "completed";
 
   return (
-    <li className={cn("rounded-xl border border-border border-l-4 bg-surface p-4 shadow-card transition-opacity", c.border, done && "opacity-60", pending && "opacity-80")}>
+    <li data-tour="task-card" className={cn("rounded-xl border border-border border-l-4 bg-surface p-4 shadow-card transition-opacity", c.border, done && "opacity-60", pending && "opacity-80")}>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
         <div className="min-w-0 flex-1">
           <Link href={`/tasks/${task.id}`} className={cn("text-[15px] font-semibold text-fg hover:text-primary", done && "line-through")}>
@@ -92,6 +92,7 @@ export function MyTaskCard({ task }: { task: MyTask }) {
         <div className="flex shrink-0 items-center gap-2 [&>select]:flex-1 sm:[&>select]:flex-none">
           {!done && (
             <select
+              data-tour="task-status"
               aria-label="Status"
               value={status}
               disabled={pending}
@@ -113,6 +114,7 @@ export function MyTaskCard({ task }: { task: MyTask }) {
             </button>
           ) : (
             <button
+              data-tour="mark-done"
               onClick={() => save({ status: "completed", progress: 100 }, "Nice work, task completed")}
               disabled={pending}
               className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-st-low-soft px-2.5 text-xs font-semibold text-st-low-ink hover:brightness-95"
@@ -150,7 +152,7 @@ export function MyTaskCard({ task }: { task: MyTask }) {
           )}
         </div>
         {!done && (
-          <div className="mt-2 flex flex-wrap items-center gap-1.5">
+          <div className="mt-2 flex flex-wrap items-center gap-1.5" data-tour="progress-buttons">
             <span className="mr-1 text-xs text-muted">Update progress:</span>
             {[25, 50, 75].map((p) => (
               <button
