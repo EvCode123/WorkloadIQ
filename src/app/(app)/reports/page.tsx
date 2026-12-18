@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/workspace";
 import { Download, Lock } from "lucide-react";
 import { requireManager, hasFeature } from "@/lib/data/context";
 import { loadCompanyData } from "@/lib/data/company-data";
@@ -49,7 +49,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
         actions={
           allowed && result ? (
             canExport ? (
-              <a href={`/api/reports/export?${qs({ report: key })}`} className={buttonClasses("secondary")} download>
+              <a href={`${ctx.base}/api/reports/export?${qs({ report: key })}`} className={buttonClasses("secondary")} download>
                 <Download className="h-4 w-4" /> Export CSV
               </a>
             ) : (

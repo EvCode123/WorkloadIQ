@@ -1,6 +1,6 @@
 "use client";
 import { useMemo, useOptimistic, useState, useTransition } from "react";
-import Link from "next/link";
+import Link from "@/components/workspace";
 import { useRouter } from "next/navigation";
 import { ArrowDownUp, CalendarClock, Columns3, List, Search, X } from "lucide-react";
 import type { TaskRow } from "@/lib/data/rows";

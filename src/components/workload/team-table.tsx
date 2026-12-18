@@ -1,6 +1,6 @@
 "use client";
 import { useMemo, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/workspace";
 import { ArrowDown, ArrowUp, ArrowUpDown, Search, Users } from "lucide-react";
 import type { WorkloadStatus } from "@/lib/workload/engine";
 import { Avatar } from "@/components/ui/avatar";

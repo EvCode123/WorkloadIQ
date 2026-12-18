@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/workspace";
 import { notFound } from "next/navigation";
 import { AlarmClock, CheckCircle2, ClipboardList, Clock, Gauge, Mail, CalendarRange, History } from "lucide-react";
 import { requireContext, isManagerRole, isAdminRole, hasFeature } from "@/lib/data/context";

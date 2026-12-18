@@ -4,6 +4,7 @@ export type NavIcon =
   | "tasks"
   | "projects"
   | "workload"
+  | "capacity"
   | "distribution"
   | "bottlenecks"
   | "intelligence"

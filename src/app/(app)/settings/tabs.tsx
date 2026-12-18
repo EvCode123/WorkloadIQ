@@ -1,6 +1,6 @@
 "use client";
-import Link from "next/link";
-import { usePathname } from "next/navigation";
+import Link from "@/components/workspace";
+import { useAppPathname as usePathname } from "@/components/workspace";
 import { cn } from "@/lib/utils";
 
 export function SettingsTabs({ tabs }: { tabs: { key: string; label: string }[] }) {

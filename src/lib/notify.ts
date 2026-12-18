@@ -54,10 +54,10 @@ export async function emailAssignees(ctx: AppContext, taskId: string, title: str
     await sendEmail({
       to: p.email,
       subject: `New task: ${title}`,
-      text: `You've been assigned "${title}" in ${ctx.company.name}.${dueDate ? ` Due ${dueDate}.` : ""}\n\n${env.appUrl}/tasks/${taskId}`,
+      text: `You've been assigned "${title}" in ${ctx.company.name}.${dueDate ? ` Due ${dueDate}.` : ""}\n\n${env.appUrl}${ctx.base}/tasks/${taskId}`,
       html: emailLayout(`New task: ${title}`, `You've been assigned a task in <b>${escapeHtml(ctx.company.name)}</b>.${dueDate ? ` Due ${escapeHtml(dueDate)}.` : ""}`, {
         label: "View task",
-        url: `${env.appUrl}/tasks/${taskId}`,
+        url: `${env.appUrl}${ctx.base}/tasks/${taskId}`,
       }),
     });
   }

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/workspace";
 import { Scale, ShieldCheck } from "lucide-react";
 import { requireManager, hasFeature } from "@/lib/data/context";
 import { loadCompanyData, distributionContext, taskDepartmentMap } from "@/lib/data/company-data";

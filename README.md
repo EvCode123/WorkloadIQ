@@ -169,12 +169,17 @@ Snapshots are also recorded whenever someone opens the dashboard.
 
 - **Workload %** = remaining hours ÷ available hours × 100. Example: 36 h assigned ÷ 40 h available = 90%.
 - **Remaining hours** = estimate × (1 − progress). Completed tasks count as 0. Shared tasks are split evenly between assignees.
-- Remaining hours are spread across working days up to the deadline. Overdue work counts in full today. Tasks without a deadline are spread over a configurable horizon.
+- Remaining hours are spread across the assignee's working days up to the deadline, skipping their time off (a 40h task due in four weeks adds ~10h to each week, not 40h to this one). Overdue work counts in full today. Tasks without a deadline are spread over a configurable horizon.
+- The **Capacity planner** shows this week by week (6 or 12 weeks) for every person, so crunch weeks are visible in advance.
 - **Capacity** = each person's weekly hours spread over the company's working days, minus time off.
 - **Categories:** 0–49% Low, 50–79% Healthy, 80–99% High, 100%+ Overloaded. These are customizable on the Business plan.
 - "Overdue" is derived from the deadline in the company's time zone.
 
 The engine lives in `src/lib/workload/` (`npm test` covers it).
+
+## Workspaces in the URL
+
+App pages live under `/w/<workspace-id>/…`, so two browser tabs can show two different workspaces (for example the demo and your real company) without affecting each other. Old links without the prefix still work: they are redirected to the workspace you used last.
 
 ## Project layout
 

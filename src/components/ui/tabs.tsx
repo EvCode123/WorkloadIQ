@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/workspace";
 import { cn } from "@/lib/utils";
 
 export function LinkTabs({ tabs, active }: { tabs: { key: string; label: string; href: string; badge?: string | number }[]; active: string }) {

@@ -1,6 +1,6 @@
 "use client";
 import { useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useAppRouter as useRouter } from "@/components/workspace";
 import { leaveWorkspace } from "@/lib/actions/settings";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";

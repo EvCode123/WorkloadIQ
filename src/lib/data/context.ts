@@ -1,11 +1,12 @@
 import "server-only";
 import { cache } from "react";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import type { Database } from "@/lib/database.types";
 import { getPlan, planHasFeature, type Feature, type Plan } from "@/lib/plans";
 import { DEFAULT_SETTINGS, type EngineSettings } from "@/lib/workload/engine";
+import { WORKSPACE_HEADER, WORKSPACE_PATH_HEADER, workspaceBase } from "@/lib/workspace-path";
 
 export const ACTIVE_COMPANY_COOKIE = "wiq_company";
 
@@ -35,6 +36,10 @@ export interface AppContext {
   plan: Plan;
   /** The signed-in user's own employee record in this company, if any. */
   employeeId: string | null;
+  /** URL prefix for this workspace, e.g. "/w/<companyId>". Prepend to app paths. */
+  base: string;
+  /** True when the URL named this workspace (false: fell back to the default). */
+  fromUrl: boolean;
 }
 
 export const isAdminRole = (r: Role) => r === "owner" || r === "admin";
@@ -77,9 +82,11 @@ export const getAppContext = cache(async (): Promise<AppContext | null> => {
   const memberships = await getMemberships();
   if (memberships.length === 0) return null;
 
-  const cookieStore = await cookies();
-  const preferred = cookieStore.get(ACTIVE_COMPANY_COOKIE)?.value;
-  const active = memberships.find((m) => m.companyId === preferred) ?? memberships.find((m) => !m.isDemo) ?? memberships[0];
+  // The tab's URL decides the workspace; the cookie is only the default for new tabs.
+  const requested = (await headers()).get(WORKSPACE_HEADER);
+  const fromUrl = memberships.find((m) => m.companyId === requested);
+  const preferred = (await cookies()).get(ACTIVE_COMPANY_COOKIE)?.value;
+  const active = fromUrl ?? memberships.find((m) => m.companyId === preferred) ?? memberships.find((m) => !m.isDemo) ?? memberships[0];
 
   const supabase = await createClient();
   const [companyRes, settingsRes, subRes, profileRes, empRes] = await Promise.all([
@@ -118,6 +125,8 @@ export const getAppContext = cache(async (): Promise<AppContext | null> => {
     subscription,
     plan: effectivePlan,
     employeeId: empRes.data?.id ?? null,
+    base: workspaceBase(active.companyId),
+    fromUrl: Boolean(fromUrl),
   };
 });
 
@@ -133,13 +142,13 @@ export async function requireContext(): Promise<AppContext> {
 /** For pages restricted to managers and above. */
 export async function requireManager(): Promise<AppContext> {
   const ctx = await requireContext();
-  if (!isManagerRole(ctx.role)) redirect("/dashboard?denied=1");
+  if (!isManagerRole(ctx.role)) redirect(`${ctx.base}/dashboard?denied=1`);
   return ctx;
 }
 
 export async function requireAdmin(): Promise<AppContext> {
   const ctx = await requireContext();
-  if (!isAdminRole(ctx.role)) redirect("/dashboard?denied=1");
+  if (!isAdminRole(ctx.role)) redirect(`${ctx.base}/dashboard?denied=1`);
   return ctx;
 }
 
@@ -157,4 +166,9 @@ export function engineSettingsFrom(settings: SettingsRow): EngineSettings {
     noDeadlineHorizonDays: settings.no_deadline_horizon_days,
     maxConcurrentTasks: settings.max_concurrent_tasks,
   };
+}
+
+/** Where this request wanted to go inside the app (set by the proxy), e.g. "/tasks?view=board". */
+export async function requestedAppPath(): Promise<string> {
+  return (await headers()).get(WORKSPACE_PATH_HEADER) || "/dashboard";
 }

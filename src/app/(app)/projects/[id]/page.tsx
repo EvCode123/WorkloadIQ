@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/workspace";
 import { notFound } from "next/navigation";
 import { AlertTriangle, ArrowLeft, Gauge, Hourglass, ListChecks, Scale } from "lucide-react";
 import { z } from "zod";

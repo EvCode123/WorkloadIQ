@@ -66,8 +66,8 @@ export async function startCheckout(plan: string): Promise<BillingResult> {
       metadata: { company_id: ctx.company.id, plan: parsed.data },
       subscription_data: { metadata: { company_id: ctx.company.id } },
       allow_promotion_codes: true,
-      success_url: `${env.appUrl}/billing?checkout={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${env.appUrl}/billing?canceled=1`,
+      success_url: `${env.appUrl}${ctx.base}/billing?checkout={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${env.appUrl}${ctx.base}/billing?canceled=1`,
     });
     url = session.url;
   } catch (e) {
@@ -150,7 +150,7 @@ export async function openBillingPortal(): Promise<BillingResult> {
   if (!ctx.subscription.stripe_customer_id) return { ok: false, error: "You don't have billing details yet. Choose a plan first." };
   let url: string;
   try {
-    const session = await stripe.billingPortal.sessions.create({ customer: ctx.subscription.stripe_customer_id, return_url: `${env.appUrl}/billing` });
+    const session = await stripe.billingPortal.sessions.create({ customer: ctx.subscription.stripe_customer_id, return_url: `${env.appUrl}${ctx.base}/billing` });
     url = session.url;
   } catch (e) {
     return { ok: false, error: stripeMessage(e) };

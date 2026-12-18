@@ -41,7 +41,7 @@ export async function createCompany(_: OnboardingState, formData: FormData): Pro
   });
   if (error || !companyId) return { error: friendlyError(error, "We couldn't create your workspace. Please try again.") };
   await activate(companyId);
-  redirect("/dashboard?welcome=1");
+  redirect(`/w/${companyId}/dashboard?welcome=1`);
 }
 
 export async function createDemoWorkspace(): Promise<OnboardingState> {
@@ -57,7 +57,7 @@ export async function createDemoWorkspace(): Promise<OnboardingState> {
     .maybeSingle();
   if (existing) {
     await activate(existing.company_id);
-    redirect("/dashboard");
+    redirect(`/w/${existing.company_id}/dashboard`);
   }
 
   const tz = "America/New_York";
@@ -78,5 +78,5 @@ export async function createDemoWorkspace(): Promise<OnboardingState> {
     return { error: "The demo workspace was created but sample data failed to load. You can delete it from Settings." };
   }
   await activate(companyId);
-  redirect("/dashboard");
+  redirect(`/w/${companyId}/dashboard`);
 }

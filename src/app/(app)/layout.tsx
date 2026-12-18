@@ -1,6 +1,7 @@
-import Link from "next/link";
+import { redirect } from "next/navigation";
 import { FlaskConical } from "lucide-react";
-import { requireContext, hasFeature, isAdminRole, isManagerRole } from "@/lib/data/context";
+import { requireContext, requestedAppPath, hasFeature, isAdminRole, isManagerRole } from "@/lib/data/context";
+import { Link, WorkspaceProvider } from "@/components/workspace";
 import { createClient } from "@/lib/supabase/server";
 import { Sidebar } from "@/components/layout/sidebar";
 import { Topbar } from "@/components/layout/topbar";
@@ -8,6 +9,8 @@ import type { NavSection } from "@/components/layout/nav";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const ctx = await requireContext();
+  // Pages are always served under /w/<workspace>/… so each tab keeps its own workspace.
+  if (!ctx.fromUrl) redirect(ctx.base + (await requestedAppPath()));
   const supabase = await createClient();
   const { count: unread } = await supabase
     .from("notifications")
@@ -36,6 +39,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       title: "Insights",
       items: [
         { label: "Workload analysis", href: "/workload", icon: "workload" },
+        { label: "Capacity planner", href: "/capacity", icon: "capacity" },
         { label: "Smart Distribution", href: "/distribution", icon: "distribution", locked: !hasFeature(ctx, "smart_distribution") },
         { label: "Bottlenecks", href: "/bottlenecks", icon: "bottlenecks", locked: !hasFeature(ctx, "bottlenecks") },
         { label: "Intelligence", href: "/intelligence", icon: "intelligence", locked: !hasFeature(ctx, "ai_assistant") },
@@ -55,6 +59,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const name = ctx.profile?.full_name || ctx.user.email.split("@")[0];
 
   return (
+    <WorkspaceProvider base={ctx.base}>
     <div className="min-h-screen">
       <Sidebar sections={sections} planName={ctx.company.is_demo ? "Demo workspace" : ctx.plan.name} />
       <div className="lg:pl-[248px]">
@@ -83,5 +88,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <main className="mx-auto w-full max-w-[1400px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">{children}</main>
       </div>
     </div>
+    </WorkspaceProvider>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import Link from "@/components/workspace";
+import { useAppRouter as useRouter } from "@/components/workspace";
 import { UserPlus } from "lucide-react";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { EmployeeFormModal } from "@/components/forms/employee-form";

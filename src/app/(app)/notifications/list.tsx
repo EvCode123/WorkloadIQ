@@ -1,6 +1,6 @@
 "use client";
 import { useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useAppRouter as useRouter } from "@/components/workspace";
 import { AlarmClock, AlertTriangle, Bell, CheckCircle2, ClipboardList, Gauge, MailPlus, MessageSquare, type LucideIcon } from "lucide-react";
 import { markNotificationsRead } from "@/lib/actions/settings";
 import { Button } from "@/components/ui/button";

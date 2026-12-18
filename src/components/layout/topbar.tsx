@@ -1,11 +1,12 @@
 "use client";
 import { useEffect, useRef, useState, useTransition } from "react";
-import Link from "next/link";
-import { usePathname } from "next/navigation";
+import Link from "@/components/workspace";
+import { useAppPathname as usePathname } from "@/components/workspace";
 import { Bell, Check, ChevronDown, LogOut, Menu, Plus, Settings, UserRound, X } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { ThemeToggle } from "./theme-toggle";
 import { SidebarContent } from "./sidebar";
+import { CommandSearch } from "./command-search";
 import type { NavSection } from "./nav";
 import { switchCompany } from "@/lib/actions/workspace";
 import { cn } from "@/lib/utils";
@@ -106,6 +107,7 @@ export function Topbar({ sections, planName, companies, activeCompanyId, user, r
         </div>
 
         <div className="ml-auto flex items-center gap-1">
+          <div className="mr-1"><CommandSearch sections={sections} /></div>
           <ThemeToggle />
           <Link
             href="/notifications"

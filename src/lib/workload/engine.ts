@@ -117,6 +117,7 @@ export function hoursInWindow(
   window: Window,
   today: ISODate,
   settings: EngineSettings,
+  offDays?: Set<number>,
 ): number {
   if (share <= 0) return 0;
   const workingDays = new Set(settings.workingDays);
@@ -144,13 +145,21 @@ export function hoursInWindow(
   }
   if (startN > endN) startN = endN;
 
-  const totalDays = countWorkingDays(startN, endN, workingDays);
+  // Spread over the days the person is actually available (time off excluded).
+  // If they are away for the whole span, fall back to ordinary working days so
+  // the work still shows up somewhere rather than vanishing.
+  let excluded = offDays && offDays.size > 0 ? offDays : undefined;
+  let totalDays = countWorkingDays(startN, endN, workingDays, excluded);
+  if (totalDays === 0 && excluded) {
+    excluded = undefined;
+    totalDays = countWorkingDays(startN, endN, workingDays);
+  }
   if (totalDays === 0) {
     // Scheduled entirely on non-working days: count it on its deadline.
     return endN >= wStart && endN <= wEnd ? share : 0;
   }
   const perDay = share / totalDays;
-  const overlap = countWorkingDays(Math.max(startN, wStart), Math.min(endN, wEnd), workingDays);
+  const overlap = countWorkingDays(Math.max(startN, wStart), Math.min(endN, wEnd), workingDays, excluded);
   return perDay * overlap;
 }
 
@@ -283,8 +292,8 @@ export function analyzeEmployee(
     if (isOverdue(t, today)) overdue++;
     const share = remainingShare(t);
     remaining += share;
-    weekDemand += hoursInWindow(t, share, week, today, settings);
-    monthDemand += hoursInWindow(t, share, month, today, settings);
+    weekDemand += hoursInWindow(t, share, week, today, settings, offDays);
+    monthDemand += hoursInWindow(t, share, month, today, settings, offDays);
   }
 
   const inactive = employee.status !== "active";
@@ -331,7 +340,7 @@ export function weeklyForecast(
     const endN = monday + i * 7 + 6;
     const w = { start: fromDay(startN), end: fromDay(endN) };
     const cap = employee.status === "active" ? capacityInWindow(employee, w, settings, offDays) : 0;
-    const demand = mine.reduce((sum, t) => sum + hoursInWindow(t, remainingShare(t), w, today, settings), 0);
+    const demand = mine.reduce((sum, t) => sum + hoursInWindow(t, remainingShare(t), w, today, settings, offDays), 0);
     out.push({
       weekStart: fromDay(monday + i * 7),
       capacityHours: round1(cap),

@@ -15,7 +15,7 @@ export async function switchCompany(companyId: string) {
     path: "/",
     maxAge: 60 * 60 * 24 * 365,
   });
-  redirect("/dashboard");
+  redirect(`/w/${companyId}/dashboard`);
 }
 
 const TOKEN_RE = /^[A-Za-z0-9_-]{20,100}$/;
@@ -35,5 +35,5 @@ export async function acceptInvitation(token: string): Promise<{ error: string }
     path: "/",
     maxAge: 60 * 60 * 24 * 365,
   });
-  redirect("/dashboard");
+  redirect(`/w/${companyId}/dashboard`);
 }

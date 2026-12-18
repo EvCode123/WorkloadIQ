@@ -1,6 +1,6 @@
 "use client";
 import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useAppRouter as useRouter } from "@/components/workspace";
 import { Trash2 } from "lucide-react";
 import { deleteTask } from "@/lib/actions/tasks";
 import { Button } from "@/components/ui/button";

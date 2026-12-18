@@ -168,3 +168,23 @@ test("company summary, departments and projects aggregate real data", () => {
   assert.equal(p.actualHours, 12);
   assert.equal(p.estimatedOfTracked, 8);
 });
+
+test("multi-week tasks are spread across the weeks up to the deadline", () => {
+  // 40h due in four weeks (Fri of week 4) = 20 working days -> ~10h per week.
+  const t = task({ estimatedHours: 40, dueDate: addDays(TODAY, 25), assigneeIds: ["a"] });
+  const w = analyzeEmployee(emp("a"), [t], [], TODAY, DEFAULT_SETTINGS);
+  assert.equal(w.week.demandHours, 10);
+});
+
+test("work is spread around the assignee's time off", () => {
+  // 40h over 4 working weeks, but the person is away all of week 2:
+  // the 40h fall on the 15 days they are in -> ~13.3h this week.
+  const t = task({ estimatedHours: 40, dueDate: addDays(TODAY, 25), assigneeIds: ["a"] });
+  const off = [{ employeeId: "a", startDate: addDays(TODAY, 7), endDate: addDays(TODAY, 13) }];
+  const w = analyzeEmployee(emp("a"), [t], off, TODAY, DEFAULT_SETTINGS);
+  assert.equal(w.week.demandHours, 13.3);
+  // Away for the entire span: the work still counts rather than disappearing.
+  const all = [{ employeeId: "a", startDate: TODAY, endDate: addDays(TODAY, 30) }];
+  const w2 = analyzeEmployee(emp("a"), [t], all, TODAY, DEFAULT_SETTINGS);
+  assert.equal(w2.week.demandHours, 10);
+});

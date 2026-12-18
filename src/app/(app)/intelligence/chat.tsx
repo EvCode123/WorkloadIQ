@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { useWs } from "@/components/workspace";
 import { ArrowUp, Sparkles, Square, Trash2 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -18,6 +19,7 @@ const SUGGESTIONS = [
 ];
 
 export function Chat({ companyName }: { companyName: string }) {
+  const ws = useWs();
   const [messages, setMessages] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
@@ -40,7 +42,7 @@ export function Chat({ companyName }: { companyName: string }) {
     const ac = new AbortController();
     abortRef.current = ac;
     try {
-      const res = await fetch("/api/ai/chat", {
+      const res = await fetch(ws("/api/ai/chat"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ messages: next.slice(-20) }),

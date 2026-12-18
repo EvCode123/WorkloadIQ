@@ -1,5 +1,5 @@
 "use client";
-import { useRouter } from "next/navigation";
+import { useAppRouter as useRouter } from "@/components/workspace";
 import { useTransition } from "react";
 import { Card } from "@/components/ui/card";
 import { Input, Select } from "@/components/ui/input";

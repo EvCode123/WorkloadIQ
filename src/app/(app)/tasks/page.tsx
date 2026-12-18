@@ -50,7 +50,7 @@ export default async function TasksPage({
                   : "Create a task with an estimate and a deadline. WorkloadIQ spreads the remaining hours across the days until it's due."
                 : "When a manager assigns work to you, it will show up here."
             }
-            action={newButton}
+            action={manager ? <NewTaskButton options={options} /> : null}
           />
         </Card>
       ) : (

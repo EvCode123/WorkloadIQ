@@ -1,8 +1,9 @@
 "use client";
-import Link from "next/link";
-import { usePathname } from "next/navigation";
+import Link from "@/components/workspace";
+import { useAppPathname as usePathname } from "@/components/workspace";
 import {
   BarChart3,
+  CalendarRange,
   Bell,
   Brain,
   CreditCard,
@@ -28,6 +29,7 @@ const ICONS: Record<NavIcon, LucideIcon> = {
   tasks: ListChecks,
   projects: FolderKanban,
   workload: Gauge,
+  capacity: CalendarRange,
   distribution: Shuffle,
   bottlenecks: TriangleAlert,
   intelligence: Brain,

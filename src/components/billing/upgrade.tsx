@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/workspace";
 import { Lock, Sparkles } from "lucide-react";
 import { FEATURE_LABELS, minimumPlanFor, type Feature } from "@/lib/plans";
 import { buttonClasses } from "@/components/ui/button";

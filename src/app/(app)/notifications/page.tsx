@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/workspace";
 import { Bell } from "lucide-react";
 import { requireContext } from "@/lib/data/context";
 import { createClient } from "@/lib/supabase/server";

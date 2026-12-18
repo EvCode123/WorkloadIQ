@@ -25,7 +25,7 @@ const STATUS: Record<string, { label: string; tone: "green" | "orange" | "red" |
 
 export default async function BillingPage({ searchParams }: { searchParams: Promise<{ checkout?: string; canceled?: string }> }) {
   const ctx = await requireContext();
-  if (ctx.role !== "owner") redirect("/dashboard?denied=1");
+  if (ctx.role !== "owner") redirect(`${ctx.base}/dashboard?denied=1`);
   const sp = await searchParams;
   const issues = billingSetupIssues();
   const configured = issues.length === 0;
@@ -34,7 +34,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   if (sp.checkout && configured && !ctx.company.is_demo) {
     checkoutResult = await confirmCheckoutSession(sp.checkout, ctx.company.id);
     // Show the confirmed plan on a clean URL.
-    if (checkoutResult === "synced") redirect("/billing?checkout=done");
+    if (checkoutResult === "synced") redirect(`${ctx.base}/billing?checkout=done`);
   }
   if (sp.checkout === "done") checkoutResult = "synced";
 

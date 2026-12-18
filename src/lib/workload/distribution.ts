@@ -97,8 +97,6 @@ export function recommendAssignees(
     waitingOnEmployeeId: null,
     updatedAt: new Date().toISOString(),
   };
-  const newWeekHours = hoursInWindow(probeTask, req.estimatedHours, week, today, settings);
-  const newDueHours = hoursInWindow(probeTask, req.estimatedHours, dueWindow, today, settings);
   const keywords = titleKeywords(req.title);
 
   const out: Recommendation[] = [];
@@ -108,10 +106,13 @@ export function recommendAssignees(
     if (w.week.capacityHours <= 0 && w.month.capacityHours <= 0) continue;
 
     const offDays = timeOffDaySet(e.id, timeOff);
+    // How this task would land on *this* person's calendar (skips their time off).
+    const newWeekHours = hoursInWindow(probeTask, req.estimatedHours, week, today, settings, offDays);
+    const newDueHours = hoursInWindow(probeTask, req.estimatedHours, dueWindow, today, settings, offDays);
     const capDue = capacityInWindow(e, dueWindow, settings, offDays);
     const demandDue = tasks
       .filter((t) => t.status !== "completed" && t.assigneeIds.includes(e.id))
-      .reduce((s, t) => s + hoursInWindow(t, remainingShare(t), dueWindow, today, settings), 0);
+      .reduce((s, t) => s + hoursInWindow(t, remainingShare(t), dueWindow, today, settings, offDays), 0);
     const freeDue = Math.max(capDue - demandDue, 0);
 
     const projectedPct = Math.round(workloadPercent(w.week.demandHours + newWeekHours, w.week.capacityHours));
@@ -248,7 +249,7 @@ export function suggestRebalancing(
   taskDepartments: Map<string, string | null>,
   maxSuggestions = 8,
 ): RebalanceSuggestion[] {
-  const { analysis, tasks } = ctx;
+  const { analysis, tasks, timeOff } = ctx;
   const { today, settings } = analysis;
   const { week } = currentWindows(today);
 
@@ -264,6 +265,7 @@ export function suggestRebalancing(
 
   const suggestions: RebalanceSuggestion[] = [];
   for (const src of overloaded) {
+    const srcOff = timeOffDaySet(src.id, timeOff);
     const movable = tasks
       .filter(
         (t) =>
@@ -273,7 +275,7 @@ export function suggestRebalancing(
           t.priority !== "urgent" &&
           t.estimatedHours > 0,
       )
-      .map((t) => ({ t, weekHours: hoursInWindow(t, remainingShare(t), week, today, settings) }))
+      .map((t) => ({ t, weekHours: hoursInWindow(t, remainingShare(t), week, today, settings, srcOff) }))
       .filter((x) => x.weekHours > 0)
       .sort((a, b) => PRIORITY_RANK[a.t.priority] - PRIORITY_RANK[b.t.priority] || b.weekHours - a.weekHours);
 

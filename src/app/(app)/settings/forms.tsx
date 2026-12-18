@@ -1,6 +1,6 @@
 "use client";
 import { useActionState, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useAppRouter as useRouter } from "@/components/workspace";
 import { Check, Copy, Trash2 } from "lucide-react";
 import {
   addSkill,

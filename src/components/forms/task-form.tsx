@@ -1,6 +1,6 @@
 "use client";
 import { useActionState, useEffect, useState, useTransition } from "react";
-import Link from "next/link";
+import Link from "@/components/workspace";
 import { CheckCircle2, Lock, Plus, Sparkles, TriangleAlert, UserCheck } from "lucide-react";
 import { saveTask, suggestAssignees } from "@/lib/actions/tasks";
 import type { Recommendation } from "@/lib/workload/distribution";

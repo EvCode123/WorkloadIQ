@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/workspace";
 import { AlertTriangle, FolderKanban, Users } from "lucide-react";
 import { requireContext, isManagerRole } from "@/lib/data/context";
 import { loadCompanyData } from "@/lib/data/company-data";

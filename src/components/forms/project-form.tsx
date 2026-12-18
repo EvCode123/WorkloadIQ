@@ -1,7 +1,7 @@
 "use client";
 import { useActionState, useEffect, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
-import Link from "next/link";
+import { useAppRouter as useRouter } from "@/components/workspace";
+import Link from "@/components/workspace";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { deleteProject, saveProject } from "@/lib/actions/projects";
 import { Modal } from "@/components/ui/modal";

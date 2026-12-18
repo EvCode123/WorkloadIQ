@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/workspace";
 import { notFound } from "next/navigation";
 import { ArrowLeft, CalendarDays, Clock, FolderKanban, Hourglass, Tag, UserRound } from "lucide-react";
 import { z } from "zod";

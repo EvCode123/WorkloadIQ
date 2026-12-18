@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/workspace";
 import { Building2, CheckCircle2, ClipboardList, FolderKanban, Rocket, UserPlus, UsersRound } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
