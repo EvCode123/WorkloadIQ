@@ -77,7 +77,8 @@ Only variables prefixed `NEXT_PUBLIC_` reach the browser. Those are the app URL,
 1. Create a project at [supabase.com](https://supabase.com).
 2. Apply the migrations **in filename order**. Pick one method:
    - **CLI (recommended):** `npx supabase login`, then `npx supabase link --project-ref <ref>`, then `npx supabase db push`.
-   - **SQL editor:** paste and run each file in `supabase/migrations/` one at a time, in this order:
+   - **SQL editor (easiest):** open `supabase/setup.sql`, copy the whole file, paste it into **SQL Editor → New query** and press **Run**. Do this once, on a new, empty project. The file is the four migrations below joined together (`npm run db:bundle` regenerates it).
+   - **SQL editor, file by file:** paste and run each file in `supabase/migrations/` one at a time, in this order:
      1. `20261218000001_schema.sql`: tables, indexes, constraints
      2. `20261218000002_security.sql`: Row Level Security policies and role helpers
      3. `20261218000003_functions.sql`: RPCs, triggers, notifications, seat limits
