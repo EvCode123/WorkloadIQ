@@ -13,14 +13,34 @@ async function origin() {
   return `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
 }
 
+/**
+ * Errors that aren't the user's fault (wrong server settings, Supabase unreachable).
+ * Details go to the server log (Vercel → Logs); the user gets a clear, safe message.
+ */
+function serviceError(action: string, error: { message: string; status?: number; code?: string }): string {
+  console.error(`[auth] ${action} failed`, { status: error.status, code: error.code, message: error.message });
+  if (error.status === 401 || /api key|apikey|jwt/i.test(error.message)) {
+    return "Sign-in isn't configured correctly on this server (the Supabase key was rejected). The site owner needs to check the Supabase environment variables.";
+  }
+  if (!error.status || error.status >= 500 || /fetch|network|timeout/i.test(error.message)) {
+    return "We couldn't reach the sign-in service. Please try again in a moment. If it keeps happening, the site owner should check the Supabase URL setting.";
+  }
+  return "Something went wrong. Please try again.";
+}
+
 export async function signIn(_: AuthState, formData: FormData): Promise<AuthState> {
   const parsed = signInSchema.safeParse(formToObject(formData));
   if (!parsed.success) return { fieldErrors: fieldErrors(parsed.error) };
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword(parsed.data);
   if (error) {
-    if (/confirm/i.test(error.message)) return { error: "Please confirm your email address first — check your inbox." };
-    return { error: "Incorrect email or password." };
+    if (error.code === "email_not_confirmed" || /confirm/i.test(error.message)) {
+      return { error: "Please confirm your email address first — check your inbox (and spam folder)." };
+    }
+    if (error.code === "invalid_credentials" || /invalid login credentials/i.test(error.message)) {
+      return { error: "Incorrect email or password. New here? Create an account first." };
+    }
+    return { error: serviceError("sign-in", error) };
   }
   redirect(safeNext(formData.get("next")));
 }
@@ -41,7 +61,10 @@ export async function signUp(_: AuthState, formData: FormData): Promise<AuthStat
   if (error) {
     if (/already registered|exists/i.test(error.message)) return { error: "An account with this email already exists. Try signing in." };
     if (/password/i.test(error.message)) return { fieldErrors: { password: error.message } };
-    return { error: "We couldn't create your account. Please try again." };
+    if (error.code === "over_email_send_rate_limit" || /rate limit/i.test(error.message)) {
+      return { error: "Too many sign-up emails were sent recently. Please wait a few minutes and try again." };
+    }
+    return { error: serviceError("sign-up", error) };
   }
   if (!data.session) {
     return { message: `We sent a confirmation link to ${parsed.data.email}. Open it to activate your account.` };
