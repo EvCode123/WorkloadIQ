@@ -6,6 +6,7 @@
  */
 export const APP_ROOTS = [
   "dashboard",
+  "my-work",
   "employees",
   "tasks",
   "projects",

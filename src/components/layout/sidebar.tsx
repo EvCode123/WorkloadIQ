@@ -3,6 +3,7 @@ import Link from "@/components/workspace";
 import { useAppPathname as usePathname } from "@/components/workspace";
 import {
   BarChart3,
+  CircleCheckBig,
   CalendarRange,
   Bell,
   Brain,
@@ -25,6 +26,7 @@ import type { NavIcon, NavSection } from "./nav";
 
 const ICONS: Record<NavIcon, LucideIcon> = {
   dashboard: LayoutDashboard,
+  mywork: CircleCheckBig,
   employees: Users,
   tasks: ListChecks,
   projects: FolderKanban,

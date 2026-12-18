@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import type { Database } from "@/lib/database.types";
 import { getPlan, planHasFeature, type Feature, type Plan } from "@/lib/plans";
 import { DEFAULT_SETTINGS, type EngineSettings } from "@/lib/workload/engine";
-import { WORKSPACE_HEADER, WORKSPACE_PATH_HEADER, workspaceBase } from "@/lib/workspace-path";
+import { WORKSPACE_HEADER, WORKSPACE_PATH_HEADER, isWorkspacePath, parseWorkspacePath, workspaceBase } from "@/lib/workspace-path";
 
 export const ACTIVE_COMPANY_COOKIE = "wiq_company";
 
@@ -71,6 +71,33 @@ export const getMemberships = cache(async (): Promise<Membership[]> => {
       isDemo: m.companies!.is_demo,
     }));
 });
+
+/**
+ * Turns an app path such as "/dashboard" into its full workspace address
+ * ("/w/<id>/dashboard") for a user who has just signed in. Server actions
+ * should redirect straight to the final address: a redirect that triggers
+ * further redirects inside an action response can leave the page blank.
+ * Employees' "/dashboard" is their own task list, "/my-work".
+ */
+export async function resolveAppPath(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  userId: string,
+  path: string,
+): Promise<string> {
+  const [pathname] = path.split(/[?#]/);
+  if (parseWorkspacePath(pathname) || !isWorkspacePath(pathname)) return path;
+  const { data } = await supabase
+    .from("company_memberships")
+    .select("company_id, role, companies(is_demo)")
+    .eq("user_id", userId)
+    .order("created_at", { ascending: true });
+  const ms = (data ?? []).filter((m) => m.companies);
+  if (ms.length === 0) return "/onboarding";
+  const preferred = (await cookies()).get(ACTIVE_COMPANY_COOKIE)?.value;
+  const m = ms.find((x) => x.company_id === preferred) ?? ms.find((x) => !x.companies!.is_demo) ?? ms[0];
+  const target = m.role === "employee" && pathname === "/dashboard" ? "/my-work" + path.slice(pathname.length) : path;
+  return workspaceBase(m.company_id) + target;
+}
 
 /**
  * Loads everything a page needs about who is signed in and which workspace is
@@ -142,13 +169,13 @@ export async function requireContext(): Promise<AppContext> {
 /** For pages restricted to managers and above. */
 export async function requireManager(): Promise<AppContext> {
   const ctx = await requireContext();
-  if (!isManagerRole(ctx.role)) redirect(`${ctx.base}/dashboard?denied=1`);
+  if (!isManagerRole(ctx.role)) redirect(`${ctx.base}/my-work`);
   return ctx;
 }
 
 export async function requireAdmin(): Promise<AppContext> {
   const ctx = await requireContext();
-  if (!isAdminRole(ctx.role)) redirect(`${ctx.base}/dashboard?denied=1`);
+  if (!isAdminRole(ctx.role)) redirect(isManagerRole(ctx.role) ? `${ctx.base}/dashboard?denied=1` : `${ctx.base}/my-work`);
   return ctx;
 }
 

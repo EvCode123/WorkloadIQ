@@ -177,6 +177,10 @@ Snapshots are also recorded whenever someone opens the dashboard.
 
 The engine lives in `src/lib/workload/` (`npm test` covers it).
 
+## My work (everyone's homepage)
+
+Every user linked to an employee profile gets a **My work** page listing their own tasks, most urgent first. Urgency combines the deadline, the priority and whether progress is keeping pace, on a five-step scale from green (*Plenty of time*) to red (*Act now*); each level is also labelled in text, not shown by colour alone. Progress bars show where each task stands, with a marker for where it would be if the work were spread evenly up to the deadline. People can update progress, change status or mark a task done right there. Employees land on this page when they sign in.
+
 ## Workspaces in the URL
 
 App pages live under `/w/<workspace-id>/…`, so two browser tabs can show two different workspaces (for example the demo and your real company) without affecting each other. Old links without the prefix still work: they are redirected to the workspace you used last.

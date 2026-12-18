@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import Link from "@/components/workspace";
 import { after } from "next/server";
@@ -14,8 +15,8 @@ import {
   UserCheck,
   Users,
 } from "lucide-react";
-import { requireContext, isManagerRole, type AppContext } from "@/lib/data/context";
-import { loadCompanyData, recordWorkloadSnapshots, type CompanyData } from "@/lib/data/company-data";
+import { requireContext, isManagerRole } from "@/lib/data/context";
+import { loadCompanyData, recordWorkloadSnapshots } from "@/lib/data/company-data";
 import { buildTeamRows } from "@/lib/data/rows";
 import { createClient } from "@/lib/supabase/server";
 import { PageHeader } from "@/components/ui/page-header";
@@ -41,13 +42,11 @@ function greeting(timeZone: string) {
 
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ welcome?: string; denied?: string; password?: string }> }) {
   const ctx = await requireContext();
+  // Employees' homepage is their own task list.
+  if (!isManagerRole(ctx.role)) redirect(`${ctx.base}/my-work`);
   const sp = await searchParams;
   const data = await loadCompanyData(ctx);
   const firstName = (ctx.profile?.full_name || ctx.user.email).split(/[\s@]/)[0];
-
-  if (!isManagerRole(ctx.role)) {
-    return <EmployeeDashboard ctx={ctx} data={data} firstName={firstName} />;
-  }
 
   // Keep workload history up to date (runs after the response is sent).
   const supabase = await createClient();
@@ -261,48 +260,3 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   );
 }
 
-function EmployeeDashboard({ ctx, data, firstName }: { ctx: AppContext; data: CompanyData; firstName: string }) {
-  const me = data.analysis.employees.find((e) => e.id === ctx.employeeId);
-  const today = data.today;
-  const myTasks = data.tasks.filter((t) => ctx.employeeId && t.assigneeIds.includes(ctx.employeeId) && t.status !== "completed");
-  const dueSoon = myTasks.filter((t) => t.dueDate).sort((a, b) => (a.dueDate! < b.dueDate! ? -1 : 1)).slice(0, 6);
-  const overdue = myTasks.filter((t) => displayStatus(t, today) === "overdue");
-  return (
-    <div className="space-y-6">
-      <PageHeader title={`${greeting(ctx.company.timezone)}, ${firstName}`} description={`Your workload at ${ctx.company.name}`} />
-      {!me ? (
-        <Card className="p-6 text-sm text-muted">Your account isn&apos;t linked to an employee profile yet. Ask an administrator to link it so your workload can be tracked.</Card>
-      ) : (
-        <>
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <StatCard label="My workload" value={`${me.workload.week.workloadPct}%`} icon={Gauge} tone="blue" hint={<WorkloadBadge status={me.workload.week.status} />} tip="Your scheduled work over the next 7 days ÷ your available hours." />
-            <StatCard label="Free this week" value={formatHours(me.workload.week.availableHours)} icon={TrendingUp} tone="green" hint={`of ${formatHours(me.workload.week.capacityHours)} available`} />
-            <StatCard label="Active tasks" value={me.workload.activeTasks} icon={ClipboardList} hint={`${formatHours(me.workload.remainingHours)} remaining`} />
-            <StatCard label="Overdue" value={me.workload.overdueTasks} icon={AlarmClock} tone={me.workload.overdueTasks ? "red" : "default"} />
-          </div>
-          <Card>
-            <CardHeader title="Coming up" description="Your next deadlines" action={<Link href="/tasks" className="text-[13px] font-medium text-primary hover:underline">All my tasks</Link>} />
-            <CardBody>
-              {dueSoon.length === 0 ? (
-                <p className="text-sm text-muted">No upcoming deadlines. Nice!</p>
-              ) : (
-                <ul className="divide-y divide-border">
-                  {dueSoon.map((t) => (
-                    <li key={t.id} className="flex items-center justify-between gap-3 py-2.5">
-                      <Link href={`/tasks/${t.id}`} className="truncate text-sm font-medium hover:text-primary">{t.title}</Link>
-                      <span className={displayStatus(t, today) === "overdue" ? "text-xs font-medium text-st-over-ink" : "text-xs text-muted"}>
-                        {displayStatus(t, today) === "overdue" ? "Overdue · " : "Due "}
-                        {formatDate(t.dueDate)}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {overdue.length > 0 && <p className="mt-3 text-xs text-muted">Behind on something? Update the status or leave a comment so your manager knows what&apos;s blocking it.</p>}
-            </CardBody>
-          </Card>
-        </>
-      )}
-    </div>
-  );
-}

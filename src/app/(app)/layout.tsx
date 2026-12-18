@@ -23,7 +23,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const sections: NavSection[] = [
     {
       items: [
-        { label: "Dashboard", href: "/dashboard", icon: "dashboard" },
+        manager ? { label: "Dashboard", href: "/dashboard", icon: "dashboard" } : null,
+        { label: "My work", href: "/my-work", icon: "mywork" },
         manager
           ? { label: "Employees", href: "/employees", icon: "employees" }
           : ctx.employeeId

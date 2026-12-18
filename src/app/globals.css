@@ -41,6 +41,23 @@
   --status-high-ink: #b4501d;
   --status-over-ink: #b42526;
 
+  /* Task urgency scale, green (plenty of time) → red (act now) */
+  --urg-1: #0aac23;
+  --urg-2: #7cb518;
+  --urg-3: #e5a50a;
+  --urg-4: #f18a59;
+  --urg-5: #dc3c3d;
+  --urg-1-soft: #e7f7ea;
+  --urg-2-soft: #f1f8e4;
+  --urg-3-soft: #fdf6e3;
+  --urg-4-soft: #fdf0e9;
+  --urg-5-soft: #fcebeb;
+  --urg-1-ink: #0a7a1c;
+  --urg-2-ink: #4d7a0c;
+  --urg-3-ink: #8a6100;
+  --urg-4-ink: #b4501d;
+  --urg-5-ink: #b42526;
+
   /* Categorical chart slots (fixed order, validated) */
   --series-1: #257de0;
   --series-2: #f47230;
@@ -87,6 +104,22 @@
   --status-high-ink: #f6a982;
   --status-over-ink: #f29091;
 
+  --urg-1: #0aac23;
+  --urg-2: #9ccc3a;
+  --urg-3: #f0b429;
+  --urg-4: #f18a59;
+  --urg-5: #eb6263;
+  --urg-1-soft: rgba(10, 172, 35, 0.14);
+  --urg-2-soft: rgba(156, 204, 58, 0.14);
+  --urg-3-soft: rgba(240, 180, 41, 0.14);
+  --urg-4-soft: rgba(241, 138, 89, 0.16);
+  --urg-5-soft: rgba(235, 98, 99, 0.16);
+  --urg-1-ink: #4ad66a;
+  --urg-2-ink: #b8de6e;
+  --urg-3-ink: #f5c95c;
+  --urg-4-ink: #f6a982;
+  --urg-5-ink: #f29091;
+
   --series-1: #338ced;
   --series-2: #e76624;
   --series-3: #00a888;
@@ -131,6 +164,21 @@
   --color-st-healthy-ink: var(--status-healthy-ink);
   --color-st-high-ink: var(--status-high-ink);
   --color-st-over-ink: var(--status-over-ink);
+  --color-urg-1: var(--urg-1);
+  --color-urg-1-soft: var(--urg-1-soft);
+  --color-urg-1-ink: var(--urg-1-ink);
+  --color-urg-2: var(--urg-2);
+  --color-urg-2-soft: var(--urg-2-soft);
+  --color-urg-2-ink: var(--urg-2-ink);
+  --color-urg-3: var(--urg-3);
+  --color-urg-3-soft: var(--urg-3-soft);
+  --color-urg-3-ink: var(--urg-3-ink);
+  --color-urg-4: var(--urg-4);
+  --color-urg-4-soft: var(--urg-4-soft);
+  --color-urg-4-ink: var(--urg-4-ink);
+  --color-urg-5: var(--urg-5);
+  --color-urg-5-soft: var(--urg-5-soft);
+  --color-urg-5-ink: var(--urg-5-ink);
 
   --shadow-card: 0 1px 2px hsl(var(--shadow-color) / 0.05), 0 1px 3px hsl(var(--shadow-color) / 0.06);
   --shadow-pop: 0 10px 30px -10px hsl(var(--shadow-color) / 0.25), 0 4px 10px -4px hsl(var(--shadow-color) / 0.12);

@@ -15,6 +15,7 @@ export type TaskFormState = { ok?: boolean; error?: string; fieldErrors?: Record
 function revalidateTaskViews(taskId?: string) {
   revalidatePath("/tasks");
   revalidatePath("/dashboard");
+  revalidatePath("/my-work");
   revalidatePath("/projects", "layout");
   revalidatePath("/employees", "layout");
   if (taskId) revalidatePath(`/tasks/${taskId}`);
@@ -116,6 +117,41 @@ export async function updateTaskProgress(taskId: string, input: z.input<typeof t
       actual_hours: v.actualHours,
       waiting_on_employee_id: v.status === "waiting" ? v.waitingOnEmployeeId : null,
       waiting_reason: v.status === "waiting" ? v.waitingReason : null,
+    })
+    .eq("id", taskId)
+    .eq("company_id", ctx.company.id)
+    .select("id")
+    .maybeSingle();
+  if (error) return { ok: false, error: friendlyError(error, "Could not update the task.") };
+  if (!data) return { ok: false, error: "You can only update tasks assigned to you." };
+  revalidateTaskViews(taskId);
+  return { ok: true };
+}
+
+const quickUpdateSchema = z.object({
+  status: z.enum(TASK_STATUSES),
+  progress: z.number().int().min(0).max(100),
+});
+
+/**
+ * One-click progress/status update from "My work". Only touches status and
+ * progress (never actual hours or waiting details). Row Level Security limits
+ * it to tasks the user is assigned to (or manages).
+ */
+export async function quickUpdateTask(taskId: string, input: z.input<typeof quickUpdateSchema>): Promise<ActionResult> {
+  const ctx = await getAppContext();
+  if (!ctx) return { ok: false, error: "Your session has expired." };
+  if (!z.uuid().safeParse(taskId).success) return { ok: false, error: "Invalid task." };
+  const parsed = quickUpdateSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Invalid update." };
+  const { status, progress } = parsed.data;
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("tasks")
+    .update({
+      status,
+      progress: status === "completed" ? 100 : Math.min(progress, 99),
+      ...(status !== "waiting" ? { waiting_on_employee_id: null, waiting_reason: null } : {}),
     })
     .eq("id", taskId)
     .eq("company_id", ctx.company.id)

@@ -1,5 +1,6 @@
 export type NavIcon =
   | "dashboard"
+  | "mywork"
   | "employees"
   | "tasks"
   | "projects"

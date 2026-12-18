@@ -7,7 +7,8 @@ import { createClient } from "@/lib/supabase/server";
 export async function switchCompany(companyId: string) {
   const memberships = await getMemberships();
   // Only allow switching into a workspace the user actually belongs to.
-  if (!memberships.some((m) => m.companyId === companyId)) redirect("/dashboard");
+  const target = memberships.find((m) => m.companyId === companyId);
+  if (!target) return;
   (await cookies()).set(ACTIVE_COMPANY_COOKIE, companyId, {
     httpOnly: true,
     sameSite: "lax",
@@ -15,7 +16,8 @@ export async function switchCompany(companyId: string) {
     path: "/",
     maxAge: 60 * 60 * 24 * 365,
   });
-  redirect(`/w/${companyId}/dashboard`);
+  // Go straight to the right homepage: employees start on their own task list.
+  redirect(`/w/${companyId}/${target.role === "employee" ? "my-work" : "dashboard"}`);
 }
 
 const TOKEN_RE = /^[A-Za-z0-9_-]{20,100}$/;
@@ -35,5 +37,6 @@ export async function acceptInvitation(token: string): Promise<{ error: string }
     path: "/",
     maxAge: 60 * 60 * 24 * 365,
   });
-  redirect(`/w/${companyId}/dashboard`);
+  const { data: m } = await supabase.from("company_memberships").select("role").eq("company_id", companyId).eq("user_id", userData.user.id).maybeSingle();
+  redirect(`/w/${companyId}/${m?.role === "employee" ? "my-work" : "dashboard"}`);
 }

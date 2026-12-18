@@ -2,6 +2,7 @@
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
+import { resolveAppPath } from "@/lib/data/context";
 import { fieldErrors, formToObject, passwordSchema, safeNext, signInSchema, signUpSchema, emailSchema } from "@/lib/validation";
 
 export type AuthState = { error?: string; fieldErrors?: Record<string, string>; message?: string } | undefined;
@@ -32,7 +33,7 @@ export async function signIn(_: AuthState, formData: FormData): Promise<AuthStat
   const parsed = signInSchema.safeParse(formToObject(formData));
   if (!parsed.success) return { fieldErrors: fieldErrors(parsed.error) };
   const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithPassword(parsed.data);
+  const { data: signedIn, error } = await supabase.auth.signInWithPassword(parsed.data);
   if (error) {
     if (error.code === "email_not_confirmed" || /confirm/i.test(error.message)) {
       return { error: "Please confirm your email address first — check your inbox (and spam folder)." };
@@ -42,7 +43,7 @@ export async function signIn(_: AuthState, formData: FormData): Promise<AuthStat
     }
     return { error: serviceError("sign-in", error) };
   }
-  redirect(safeNext(formData.get("next")));
+  redirect(await resolveAppPath(supabase, signedIn.user.id, safeNext(formData.get("next"))));
 }
 
 export async function signUp(_: AuthState, formData: FormData): Promise<AuthState> {
@@ -69,7 +70,7 @@ export async function signUp(_: AuthState, formData: FormData): Promise<AuthStat
   if (!data.session) {
     return { message: `We sent a confirmation link to ${parsed.data.email}. Open it to activate your account.` };
   }
-  redirect(next);
+  redirect(await resolveAppPath(supabase, data.session.user.id, next));
 }
 
 export async function requestPasswordReset(_: AuthState, formData: FormData): Promise<AuthState> {
@@ -92,5 +93,5 @@ export async function updatePassword(_: AuthState, formData: FormData): Promise<
   if (!data.user) return { error: "Your reset link has expired. Request a new one." };
   const { error } = await supabase.auth.updateUser({ password: password.data });
   if (error) return { error: /different|same/i.test(error.message) ? "Choose a password you haven't used before." : "Could not update your password." };
-  redirect("/dashboard?password=updated");
+  redirect(await resolveAppPath(supabase, data.user.id, "/dashboard?password=updated"));
 }
