@@ -125,12 +125,14 @@ How it works:
 
 ## AI assistant (WorkloadIQ Intelligence)
 
-Optional. Without a key, the Intelligence page explains that the assistant isn't connected and still shows data-driven key insights. Every other part of the app works without a key.
+**Status: beta, free on every plan.** Intelligence is under development, so it is not part of any paid plan. `FREE_BETA_FEATURES` in `src/lib/plans.ts` makes it available to every workspace, and the pricing and billing pages say it's free. To make it paid later, remove `ai_assistant` from that list and add it back to the plans that should include it.
+
+Optional. Without a key, the Intelligence page says that asking questions is coming soon, and still shows data-driven key insights. Every other part of the app works without a key. **Note:** if you set a key while Intelligence is free, every workspace (on any plan) can use the chat, and the Anthropic usage is billed to you.
 
 - Create an API key at [console.anthropic.com](https://console.anthropic.com) (API Keys). If you use the Anthropic CLI, `ant auth login` signs you in to the Console from a browser. Then set `ANTHROPIC_API_KEY` in `.env.local` locally, or in your host's environment in production. The assistant turns on only when this variable is present.
 - `AI_MODEL` defaults to `claude-opus-5-5`.
 - The key is used only in `/api/ai/chat`, a server route, and is never sent to the browser.
-- The assistant is available to managers and above on the Growth plan or higher. It is rate-limited per user.
+- The assistant is available to managers and above (on every plan while it's in beta). It is rate-limited per user.
 - Server-side model fallbacks are enabled. If a request is declined by a safety classifier, Anthropic retries it on a fallback model automatically.
 - The assistant receives a summary of the company's workload data (no employee emails). It is instructed to:
   - use only that data and show its numbers;

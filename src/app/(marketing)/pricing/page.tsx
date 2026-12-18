@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { BrainCircuit } from "lucide-react";
 import { PLANS, PLAN_ORDER } from "@/lib/plans";
 import { PlanCard } from "@/components/billing/plan-card";
 import { Badge } from "@/components/ui/badge";
@@ -12,7 +13,7 @@ export default function PricingPage() {
     <div className="mx-auto max-w-6xl px-5 py-16 sm:py-20">
       <div className="text-center">
         <h1 className="text-4xl font-semibold tracking-tight text-fg">Simple pricing that grows with your team</h1>
-        <p className="mx-auto mt-3 max-w-xl text-muted">Start free. Upgrade when you need more people, AI insights or advanced control. Change or cancel any time.</p>
+        <p className="mx-auto mt-3 max-w-xl text-muted">Start free. Upgrade when you need more people, smarter planning or advanced control. Change or cancel any time.</p>
       </div>
       <div className="mt-12 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {PLAN_ORDER.map((id) => (
@@ -28,6 +29,19 @@ export default function PricingPage() {
             }
           />
         ))}
+      </div>
+      <div className="mx-auto mt-8 flex max-w-3xl gap-4 rounded-2xl border border-border bg-surface p-5 shadow-card">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary">
+          <BrainCircuit className="h-5 w-5" />
+        </span>
+        <div className="text-sm">
+          <p className="flex flex-wrap items-center gap-2 font-semibold text-fg">
+            WorkloadIQ Intelligence <Badge tone="violet">Beta · Free</Badge>
+          </p>
+          <p className="mt-1 text-muted">
+            Intelligence is under development and free on every plan, including Free. It isn&apos;t part of any paid plan, so you&apos;re never charged for it.
+          </p>
+        </div>
       </div>
       <p className="mt-6 text-center text-sm text-muted">
         Prices in USD per workspace, billed monthly through Stripe. Paid plans are chosen from Billing after you create your workspace.

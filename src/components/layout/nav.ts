@@ -20,6 +20,8 @@ export interface NavItem {
   href: string;
   icon: NavIcon;
   locked?: boolean;
+  /** Short tag shown next to the label, e.g. "Beta". */
+  tag?: string;
   badge?: number;
 }
 

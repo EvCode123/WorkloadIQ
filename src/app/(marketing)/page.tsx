@@ -6,7 +6,7 @@ const FEATURES = [
   { icon: CircleGauge, title: "Live workload for every person", text: "Remaining task hours against each person's real weekly availability, time off included — updated as work moves." },
   { icon: AlertTriangle, title: "Bottleneck detection", text: "Missed deadlines, stalled projects, overloaded teams and work waiting on one person, with the evidence and next steps." },
   { icon: Shuffle, title: "Smart Distribution", text: "When you create a task, see who has room, who has the skills, and why — you approve every assignment." },
-  { icon: BrainCircuit, title: "WorkloadIQ Intelligence", text: "Ask questions about your team's capacity in plain language. Answers come from your data and show their reasoning." },
+  { icon: BrainCircuit, title: "WorkloadIQ Intelligence", beta: true, text: "Key insights about your team's capacity, calculated from your data. Under development and free on every plan while we build it." },
   { icon: BarChart3, title: "Reports & trends", text: "Workload, completion, overdue, estimate accuracy and capacity forecasts, filterable and exportable to CSV." },
   { icon: Users, title: "Roles that match your org", text: "Owners, administrators, managers and employees each see exactly what they should — enforced by the database." },
 ];
@@ -50,7 +50,10 @@ export default function LandingPage() {
             {FEATURES.map((f) => (
               <div key={f.title} className="rounded-2xl border border-border bg-surface p-6 shadow-card">
                 <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-soft text-primary"><f.icon className="h-5 w-5" /></div>
-                <h3 className="mt-4 font-semibold text-fg">{f.title}</h3>
+                <h3 className="mt-4 flex flex-wrap items-center gap-2 font-semibold text-fg">
+                  {f.title}
+                  {"beta" in f && f.beta && <span className="rounded-full bg-primary-soft px-2 py-0.5 text-[11px] font-medium text-primary">Beta · Free</span>}
+                </h3>
                 <p className="mt-1.5 text-sm leading-relaxed text-muted">{f.text}</p>
               </div>
             ))}

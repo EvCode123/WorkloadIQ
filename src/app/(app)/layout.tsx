@@ -43,7 +43,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         { label: "Capacity planner", href: "/capacity", icon: "capacity" },
         { label: "Smart Distribution", href: "/distribution", icon: "distribution", locked: !hasFeature(ctx, "smart_distribution") },
         { label: "Bottlenecks", href: "/bottlenecks", icon: "bottlenecks", locked: !hasFeature(ctx, "bottlenecks") },
-        { label: "Intelligence", href: "/intelligence", icon: "intelligence", locked: !hasFeature(ctx, "ai_assistant") },
+        { label: "Intelligence", href: "/intelligence", icon: "intelligence", locked: !hasFeature(ctx, "ai_assistant"), tag: "Beta" },
         { label: "Reports", href: "/reports", icon: "reports" },
       ],
     });

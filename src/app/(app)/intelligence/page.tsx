@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Info, KeyRound } from "lucide-react";
+import { Construction, Info } from "lucide-react";
 import { requireManager, hasFeature } from "@/lib/data/context";
 import { loadCompanyData } from "@/lib/data/company-data";
 import { quickInsights } from "@/lib/ai/context";
@@ -37,8 +37,12 @@ export default async function IntelligencePage() {
     <div>
       <PageHeader
         title="WorkloadIQ Intelligence"
-        description="Ask questions about workload, capacity and deadlines. Answers are based only on this workspace's data, with the numbers shown so you can check them."
+        description="Insights about workload, capacity and deadlines, based only on this workspace's data."
       />
+      <div className="mb-5 flex flex-wrap items-center gap-2 rounded-xl border border-primary/25 bg-primary-soft px-4 py-3 text-sm">
+        <span className="rounded-full bg-primary px-2 py-0.5 text-[11px] font-semibold text-white">Beta · Free</span>
+        <span className="text-fg">Intelligence is under development and free on every plan while we build it. It isn&apos;t part of any paid plan, so you&apos;re never charged for it.</span>
+      </div>
       <div className="grid gap-5 xl:grid-cols-[1fr_340px]">
         <div className="min-w-0">
           {configured ? (
@@ -47,14 +51,12 @@ export default async function IntelligencePage() {
             <Card>
               <CardBody className="flex gap-4">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary">
-                  <KeyRound className="h-5 w-5" />
+                  <Construction className="h-5 w-5" />
                 </span>
                 <div className="text-sm">
-                  <p className="font-semibold">The AI assistant isn&apos;t connected yet</p>
+                  <p className="font-semibold">Asking questions is coming soon</p>
                   <p className="mt-1 text-muted">
-                    {ctx.role === "owner" || ctx.role === "admin"
-                      ? "Set ANTHROPIC_API_KEY in the server environment (never in the browser) and restart the app to enable questions in plain language. Everything else in WorkloadIQ works without it — the insights on this page are calculated directly from your data."
-                      : "Ask your workspace administrator to connect the AI service. The insights on this page are calculated directly from your data and are always available."}
+                    We&apos;re still building the part of Intelligence where you ask questions about your team in plain language. Until then, the key insights on this page are calculated directly from your data and are free to use.
                   </p>
                 </div>
               </CardBody>

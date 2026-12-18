@@ -40,8 +40,8 @@ export async function POST(req: Request) {
   const ctx = await getAppContext();
   if (!ctx) return json(401, "Please sign in again.");
   if (!isManagerRole(ctx.role)) return json(403, "WorkloadIQ Intelligence is available to managers and administrators.");
-  if (!hasFeature(ctx, "ai_assistant")) return json(402, "WorkloadIQ Intelligence is available on the Growth plan and above.", "upgrade");
-  if (!features.ai()) return json(503, "The AI assistant isn't configured on this server yet.", "not_configured");
+  if (!hasFeature(ctx, "ai_assistant")) return json(402, "WorkloadIQ Intelligence isn't available for this workspace.", "upgrade");
+  if (!features.ai()) return json(503, "Asking questions in Intelligence is still under development.", "not_configured");
   if (rateLimited(ctx.user.id)) return json(429, "You've reached the hourly question limit. Please try again later.");
 
   let parsed;

@@ -65,10 +65,9 @@ export const PLANS: Record<PlanId, Plan> = {
     priceMonthly: 99,
     seatLimit: 50,
     projectLimit: null,
-    tagline: "AI insights and smart distribution.",
+    tagline: "Smart distribution and bottleneck detection.",
     highlights: [
       "Up to 50 employees",
-      "WorkloadIQ Intelligence (AI assistant)",
       "Smart task distribution",
       "Bottleneck detection",
       "Advanced reports",
@@ -80,7 +79,6 @@ export const PLANS: Record<PlanId, Plan> = {
       "reports_advanced",
       "csv_export",
       "notifications",
-      "ai_assistant",
       "smart_distribution",
       "bottlenecks",
     ],
@@ -106,7 +104,6 @@ export const PLANS: Record<PlanId, Plan> = {
       "reports_advanced",
       "csv_export",
       "notifications",
-      "ai_assistant",
       "smart_distribution",
       "bottlenecks",
       "custom_thresholds",
@@ -115,6 +112,18 @@ export const PLANS: Record<PlanId, Plan> = {
     ],
   },
 };
+
+/**
+ * Features that are free for every workspace while they are under development.
+ * They are deliberately NOT listed in any plan's `features` or `highlights`, so
+ * no one pays for them. To make one a paid feature later, remove it from this
+ * list and add it to the plans that should include it.
+ */
+export const FREE_BETA_FEATURES: readonly Feature[] = ["ai_assistant"];
+
+export function isFreeBetaFeature(feature: Feature): boolean {
+  return FREE_BETA_FEATURES.includes(feature);
+}
 
 export const PLAN_ORDER: PlanId[] = ["free", "starter", "growth", "business"];
 
@@ -149,6 +158,7 @@ export function minimumPlanFor(feature: Feature): Plan {
 export const ACTIVE_STATUSES = new Set(["active", "trialing", "past_due", "demo"]);
 
 export function planHasFeature(planId: string, status: string, feature: Feature): boolean {
+  if (isFreeBetaFeature(feature)) return true;
   const plan = ACTIVE_STATUSES.has(status) ? getPlan(planId) : PLANS.free;
   return plan.features.includes(feature);
 }

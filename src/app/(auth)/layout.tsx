@@ -30,7 +30,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
               "Live workload % for every employee",
               "Bottleneck detection across projects and teams",
               "Smart task distribution with clear reasoning",
-              "AI assistant grounded in your actual data",
+              "Intelligence insights (beta, free while in development)",
             ].map((t) => (
               <li key={t} className="flex items-center gap-2.5">
                 <CheckCircle2 className="h-4 w-4 text-[#8b7bff]" /> {t}

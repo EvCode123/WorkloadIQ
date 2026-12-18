@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { AlertTriangle, CheckCircle2, CreditCard, Info, Settings2 } from "lucide-react";
 import { requireContext } from "@/lib/data/context";
 import { createClient } from "@/lib/supabase/server";
-import { PLANS, PLAN_ORDER, FEATURE_LABELS, ACTIVE_STATUSES, type Feature } from "@/lib/plans";
+import { PLANS, PLAN_ORDER, FEATURE_LABELS, ACTIVE_STATUSES, FREE_BETA_FEATURES, isFreeBetaFeature, type Feature } from "@/lib/plans";
 import { billingSetupIssues, confirmCheckoutSession } from "@/lib/billing";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
@@ -174,7 +174,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
                 <td className="px-5 py-2.5 text-fg">Active projects</td>
                 {PLAN_ORDER.map((id) => <td key={id} className="px-3 py-2.5 text-center tabular-nums">{PLANS[id].projectLimit ?? "Unlimited"}</td>)}
               </tr>
-              {(Object.keys(FEATURE_LABELS) as Feature[]).filter((f) => f !== "projects").map((f) => (
+              {(Object.keys(FEATURE_LABELS) as Feature[]).filter((f) => f !== "projects" && !isFreeBetaFeature(f)).map((f) => (
                 <tr key={f}>
                   <td className="px-5 py-2.5 text-fg">{FEATURE_LABELS[f]}</td>
                   {PLAN_ORDER.map((id) => (
@@ -184,10 +184,21 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
                   ))}
                 </tr>
               ))}
+              {FREE_BETA_FEATURES.map((f) => (
+                <tr key={f}>
+                  <td className="px-5 py-2.5 text-fg">
+                    {FEATURE_LABELS[f]} <span className="ml-1 rounded-full bg-primary-soft px-1.5 py-px text-[11px] font-medium text-primary">Beta</span>
+                  </td>
+                  {PLAN_ORDER.map((id) => (
+                    <td key={id} className="px-3 py-2.5 text-center text-xs font-medium text-primary">Free</td>
+                  ))}
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>
       </Card>
+      <p className="text-xs text-subtle">WorkloadIQ Intelligence is under development and free on every plan. It isn&apos;t included in any paid plan&apos;s price, so upgrading never charges you for it.</p>
       <p className="flex items-center gap-2 text-xs text-subtle"><CreditCard className="h-3.5 w-3.5" /> WorkloadIQ never sees or stores your card details.</p>
     </div>
   );

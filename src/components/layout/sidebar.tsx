@@ -72,6 +72,9 @@ export function SidebarContent({ sections, planName, onNavigate }: { sections: N
                     >
                       <Icon className={cn("h-[17px] w-[17px] shrink-0", active ? "text-[#a5b4fc]" : "text-white/45 group-hover:text-white/70")} />
                       <span className="flex-1 truncate">{item.label}</span>
+                      {item.tag && (
+                        <span className="rounded-full border border-white/15 px-1.5 py-px text-[10.5px] font-medium text-white/60">{item.tag}</span>
+                      )}
                       {item.locked && <Lock className="h-3.5 w-3.5 text-white/35" aria-label="Upgrade required" />}
                       {!!item.badge && (
                         <span className="rounded-full bg-[#6d5dfc] px-1.5 py-px text-[11px] font-semibold text-white">{item.badge > 99 ? "99+" : item.badge}</span>
