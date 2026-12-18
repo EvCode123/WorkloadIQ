@@ -663,6 +663,12 @@ isOneToOne: false
               "ends_at": string,"plan": string
             }[]
                            },
+"seat_limit_for":
+{ Args: { "p_company": string }; Returns: number
+                           },
+"seats_used":
+{ Args: { "p_company": string,"p_except"?: string }; Returns: number
+                           },
 "shares_company_with":
 { Args: { "other": string }; Returns: boolean
                            },

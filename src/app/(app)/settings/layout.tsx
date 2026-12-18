@@ -2,7 +2,7 @@ import { requireContext, isAdminRole, isManagerRole } from "@/lib/data/context";
 import { PageHeader } from "@/components/ui/page-header";
 import { SettingsTabs } from "./tabs";
 
-const ROLE_LABEL = { owner: "the owner", admin: "an administrator", manager: "a manager", employee: "a member" } as const;
+const ROLE_LABEL = { owner: "an owner", admin: "an administrator", manager: "a manager", employee: "a member" } as const;
 
 export default async function SettingsLayout({ children }: { children: React.ReactNode }) {
   const ctx = await requireContext();

@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import type Stripe from "stripe";
+import { seatsUsed } from "@/lib/data/seats";
 import { getAppContext, type AppContext, PREVIEW_READ_ONLY } from "@/lib/data/context";
 import { createClient } from "@/lib/supabase/server";
 import { env } from "@/lib/env";
@@ -26,11 +27,8 @@ async function guard(): Promise<{ ctx: AppContext; stripe: Stripe } | { error: s
   return { ctx, stripe };
 }
 
-async function activeEmployees(companyId: string) {
-  const supabase = await createClient();
-  const { count } = await supabase.from("employees").select("id", { count: "exact", head: true }).eq("company_id", companyId).eq("status", "active");
-  return count ?? 0;
-}
+/** Seats in use (owners are free). */
+const activeEmployees = seatsUsed;
 
 function stripeMessage(e: unknown): string {
   console.error("[billing]", e);

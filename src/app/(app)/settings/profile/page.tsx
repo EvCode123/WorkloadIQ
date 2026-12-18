@@ -23,7 +23,8 @@ export default async function ProfilePage() {
           <NotificationPrefsForm prefs={(ctx.profile?.notification_prefs ?? {}) as Record<string, boolean>} emailAvailable={features.email()} />
         </CardBody>
       </Card>
-      {ctx.role !== "owner" && (
+      {/* Everyone can leave except the founder (they delete the workspace instead). */}
+      {ctx.company.created_by !== ctx.user.id && (
         <Card>
           <CardHeader title="Leave workspace" description={`Stop being a member of ${ctx.company.name}. Your task history stays with the company.`} />
           <CardBody className="pt-0">

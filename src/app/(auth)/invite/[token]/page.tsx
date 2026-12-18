@@ -42,7 +42,7 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
       <MailCheck className="h-10 w-10 text-primary" />
       <h1 className="mt-4 text-2xl font-semibold tracking-tight text-fg">Join {invite.company_name}</h1>
       <p className="mt-2 text-sm text-muted">
-        You&apos;ve been invited as <b className="text-fg">{ROLE_LABEL[invite.role]}</b> using <b className="text-fg">{invite.email}</b>.
+        You&apos;ve been invited as <b className="text-fg">{invite.role === "owner" ? "a co-owner" : ROLE_LABEL[invite.role]}</b> using <b className="text-fg">{invite.email}</b>.
       </p>
       {!user ? (
         <div className="mt-6 space-y-3">

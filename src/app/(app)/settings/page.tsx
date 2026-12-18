@@ -21,7 +21,11 @@ export default async function CompanySettingsPage() {
       <Card className="border-st-over/30">
         <CardHeader title="Danger zone" />
         <CardBody className="pt-0">
-          <DangerZone companyName={ctx.company.name} isDemo={ctx.company.is_demo} />
+          {ctx.company.created_by === ctx.user.id || !ctx.company.created_by ? (
+            <DangerZone companyName={ctx.company.name} isDemo={ctx.company.is_demo} />
+          ) : (
+            <p className="text-sm text-muted">Only the person who created this workspace can delete it. As a co-owner you can leave it from your Profile settings.</p>
+          )}
         </CardBody>
       </Card>
     </div>

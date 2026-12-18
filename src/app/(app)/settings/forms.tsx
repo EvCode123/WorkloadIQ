@@ -285,6 +285,13 @@ export function SkillsManager({ skills }: { skills: { id: string; name: string }
 }
 
 // ---------------------------------------------------------------------------
+const INVITE_ROLES = [
+  { value: "employee", label: "Employee", description: "Sees and updates their own tasks and workload. Uses a seat.", ownerOnly: false },
+  { value: "manager", label: "Manager", description: "Assigns and manages tasks and projects, views workload and reports. Uses a seat.", ownerOnly: false },
+  { value: "admin", label: "Administrator", description: "Everything a manager can do, plus employees, settings and invitations. Uses a seat.", ownerOnly: true },
+  { value: "owner", label: "Co-owner", description: "Can do everything you can, including billing. Doesn't use a seat, so it doesn't add to your plan's cost.", ownerOnly: true },
+] as const;
+
 export function InviteForm({
   employees,
   isOwner,
@@ -300,41 +307,65 @@ export function InviteForm({
 }) {
   const [state, action] = useActionState(inviteMember, undefined);
   const [employeeId, setEmployeeId] = useState(defaultEmployeeId ?? "");
+  const [role, setRole] = useState<(typeof INVITE_ROLES)[number]["value"]>("employee");
   const [email, setEmail] = useState(defaultEmail ?? employees.find((e) => e.id === defaultEmployeeId)?.email ?? "");
   const [copied, setCopied] = useState(false);
   const fe = state?.fieldErrors ?? {};
   if (disabledReason) return <p className="text-sm text-muted">{disabledReason}</p>;
   return (
     <div className="space-y-4">
-      <form action={action} className="grid gap-3 sm:grid-cols-[1fr_160px_1fr_auto] sm:items-end">
+      <form action={action} className="space-y-4">
         <Field label="Email" htmlFor="inv-email" error={fe.email}>
           <Input id="inv-email" name="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@company.com" />
         </Field>
-        <Field label="Role" htmlFor="inv-role">
-          <Select id="inv-role" name="role" defaultValue="employee">
-            <option value="employee">Employee</option>
-            <option value="manager">Manager</option>
-            {isOwner && <option value="admin">Administrator</option>}
-          </Select>
-        </Field>
-        <Field label="Link to employee record" htmlFor="inv-emp" optional tip="Connects their login to an existing employee so they see their own tasks and workload.">
-          <Select
-            id="inv-emp"
-            name="employeeId"
-            value={employeeId}
-            onChange={(e) => {
-              setEmployeeId(e.target.value);
-              const em = employees.find((x) => x.id === e.target.value)?.email;
-              if (em && !email) setEmail(em);
-            }}
-          >
-            <option value="">Match by email / create new</option>
-            {employees.map((e) => (
-              <option key={e.id} value={e.id}>{e.name}</option>
+        <fieldset>
+          <legend className="text-[13px] font-medium text-fg">Invite them as</legend>
+          <input type="hidden" name="role" value={role} />
+          <div className="mt-1.5 grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Invite them as" data-tour="invite-role">
+            {INVITE_ROLES.filter((r) => isOwner || !r.ownerOnly).map((r) => (
+              <button
+                key={r.value}
+                type="button"
+                role="radio"
+                aria-checked={role === r.value}
+                onClick={() => setRole(r.value)}
+                data-tour={`invite-role-${r.value}`}
+                className={cn(
+                  "rounded-xl border p-3 text-left transition-colors",
+                  role === r.value ? "border-primary bg-[color-mix(in_oklab,var(--primary)_6%,var(--surface))]" : "border-border hover:bg-surface-2",
+                )}
+              >
+                <span className="flex items-center justify-between gap-2 text-sm font-medium">
+                  {r.label}
+                  {r.value === "owner" && <span className="rounded-full bg-st-low-soft px-2 py-0.5 text-[11px] font-medium text-st-low-ink">Free · no seat</span>}
+                </span>
+                <span className="mt-0.5 block text-xs text-muted">{r.description}</span>
+              </button>
             ))}
-          </Select>
-        </Field>
-        <SubmitButton pendingText="Inviting…">Send invite</SubmitButton>
+          </div>
+        </fieldset>
+        <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
+          <Field label="Link to employee record" htmlFor="inv-emp" optional tip="Connects their login to an existing employee so they see their own tasks and workload.">
+            <Select
+              id="inv-emp"
+              name="employeeId"
+              value={employeeId}
+              onChange={(e) => {
+                setEmployeeId(e.target.value);
+                const em = employees.find((x) => x.id === e.target.value)?.email;
+                if (em && !email) setEmail(em);
+              }}
+            >
+              <option value="">Match by email / create new</option>
+              {employees.map((e) => (
+                <option key={e.id} value={e.id}>{e.name}</option>
+              ))}
+            </Select>
+          </Field>
+          <span data-tour="invite-send">
+            <SubmitButton pendingText="Inviting…">{role === "owner" ? "Invite co-owner" : "Send invite"}</SubmitButton>
+          </span>
+        </div>
       </form>
       {state?.error && <p className="rounded-lg bg-st-over-soft px-3 py-2 text-sm text-st-over-ink" role="alert">{state.error}</p>}
       {state?.ok && state.link && (

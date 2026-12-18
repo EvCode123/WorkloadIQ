@@ -26,12 +26,14 @@ export interface MemberRow {
 export function MembersTable({
   members,
   currentUserId,
+  founderId,
   viewerRole,
   departments,
   scopesEnabled,
 }: {
   members: MemberRow[];
   currentUserId: string;
+  founderId: string | null;
   viewerRole: "owner" | "admin";
   departments: { id: string; name: string }[];
   scopesEnabled: boolean;
@@ -55,10 +57,12 @@ export function MembersTable({
 
   return (
     <>
-      <ul className="divide-y divide-border">
+      <ul className="divide-y divide-border" data-tour="members-list">
         {members.map((m) => {
           const self = m.userId === currentUserId;
-          const editable = !self && m.role !== "owner" && (viewerRole === "owner" || m.role !== "admin");
+          const founder = m.userId === founderId;
+          // Owners manage co-owners and administrators; the founder can't be changed.
+          const editable = !self && !founder && (viewerRole === "owner" || (m.role !== "admin" && m.role !== "owner"));
           return (
             <li key={m.id} className="flex flex-col gap-3 px-5 py-3.5 sm:flex-row sm:items-center">
               <div className="flex min-w-0 flex-1 items-center gap-3">
@@ -84,15 +88,25 @@ export function MembersTable({
                     value={m.role}
                     disabled={pending}
                     aria-label={`Role for ${m.name}`}
-                    onChange={(e) => run(() => changeMemberRole(m.id, e.target.value), "Role updated")}
+                    onChange={(e) => {
+                      const role = e.target.value;
+                      if (role === "owner" && !confirm(`Make ${m.name} a co-owner? They'll be able to do everything you can, including billing and managing other members. Owners don't use a paid seat.`)) {
+                        e.target.value = m.role;
+                        return;
+                      }
+                      run(() => changeMemberRole(m.id, role), role === "owner" ? `${m.name} is now a co-owner` : "Role updated");
+                    }}
                     className="h-8 rounded-lg border border-border bg-surface px-2 text-sm"
                   >
+                    {viewerRole === "owner" && <option value="owner">Co-owner</option>}
                     {viewerRole === "owner" && <option value="admin">Administrator</option>}
                     <option value="manager">Manager</option>
                     <option value="employee">Employee</option>
                   </select>
                 ) : (
-                  <Badge tone={m.role === "owner" ? "primary" : "neutral"}>{ROLE_LABEL[m.role]}</Badge>
+                  <Badge tone={m.role === "owner" ? "primary" : "neutral"}>
+                    {m.role === "owner" ? (founder ? "Owner · founder" : "Co-owner") : ROLE_LABEL[m.role]}
+                  </Badge>
                 )}
                 {m.role === "manager" && scopesEnabled && (
                   <Button
@@ -112,7 +126,7 @@ export function MembersTable({
                     variant="ghost"
                     aria-label={`Remove ${m.name}`}
                     onClick={() => {
-                      if (confirm(`Remove ${m.name} from this workspace? Their employee record and task history are kept.`)) run(() => removeMember(m.id), "Member removed");
+                      if (confirm(`Remove ${m.name}${m.role === "owner" ? " (co-owner)" : ""} from this workspace? Their employee record and task history are kept.`)) run(() => removeMember(m.id), "Member removed");
                     }}
                   >
                     <Trash2 className="h-4 w-4" />
@@ -162,7 +176,7 @@ export function PendingInvites({ invites }: { invites: { id: string; email: stri
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-medium">{i.email}</p>
             <p className="text-xs text-muted">
-              {ROLE_LABEL[i.role as keyof typeof ROLE_LABEL] ?? i.role} · {i.expired ? <span className="text-st-over-ink">expired</span> : `expires ${i.expiresLabel}`}
+              {i.role === "owner" ? "Co-owner" : (ROLE_LABEL[i.role as keyof typeof ROLE_LABEL] ?? i.role)} · {i.expired ? <span className="text-st-over-ink">expired</span> : `expires ${i.expiresLabel}`}
             </p>
           </div>
           <Button

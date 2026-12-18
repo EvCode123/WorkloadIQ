@@ -58,10 +58,12 @@ insert into public.tasks (company_id, title, estimated_hours, created_by)
 insert into ids select 'task1', id from public.tasks where title = 'Write copy';
 insert into ids select 'task2', id from public.tasks where title = 'Private manager task';
 
--- Seat limit (free = 3 active employees; we have 2) ------------------------------
+-- Seat limit (free = 3 seats; the owner's own record is free, Carol uses 1) ------
 insert into public.employees (company_id, full_name) select v, 'Third Person' from ids where k='acme';
+insert into public.employees (company_id, full_name) select v, 'Fourth Person' from ids where k='acme';
+select pg_temp.check(public.seats_used((select v from ids where k='acme')) = 3, 'owner does not use a seat (3 of 3 used by others)');
 do $$ begin
-  insert into public.employees (company_id, full_name) select v, 'Fourth Person' from ids where k='acme';
+  insert into public.employees (company_id, full_name) select v, 'Fifth Person' from ids where k='acme';
   raise exception 'ASSERTION FAILED: seat limit not enforced';
 exception when others then
   if sqlerrm like 'ASSERTION%' then raise; end if;
@@ -351,6 +353,69 @@ select pg_temp.check((select plan from public.redeem_promo_code((select v from i
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
 select pg_temp.expect_error(format('select public.redeem_promo_code(%L, %L)', (select v from ids where k='acme'), 'TESTONCE'), 'PROMO_INVALID%', 'used-up code rejected');
 select pg_temp.as_admin();
+
+-- Co-owners ---------------------------------------------------------------------
+select pg_temp.as_admin();
+insert into auth.users (id, email, raw_user_meta_data, aud, role) values
+  ('00000000-0000-0000-0000-00000000000e', 'erin@acme.test', '{"full_name":"Erin Cofounder"}', 'authenticated', 'authenticated');
+
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000d');
+select pg_temp.expect_error(
+  format('insert into public.invitations (company_id, email, role, token_hash, invited_by) values (%L, %L, %L, %L, auth.uid())',
+         (select v from ids where k='acme'), 'erin@acme.test', 'owner', repeat('f', 64)),
+  '%row-level security%', 'an administrator cannot invite a co-owner');
+
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+create temp table seats_before on commit drop as select public.seats_used((select v from ids where k='acme')) n;
+grant select on seats_before to authenticated;
+insert into public.invitations (company_id, email, role, token_hash, invited_by)
+  select v, 'erin@acme.test', 'owner', encode(sha256(convert_to('erin-token', 'UTF8')), 'hex'), auth.uid() from ids where k='acme';
+select pg_temp.check(true, 'owner invites a co-owner');
+
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000e');
+-- Acme is at or over its Free seat limit here, but owners don't need a seat.
+select pg_temp.check(public.accept_invitation('erin-token') = (select v from ids where k='acme'), 'co-owner accepts even when seats are full');
+select pg_temp.check(public.is_owner((select v from ids where k='acme')), 'erin is an owner');
+select pg_temp.check(exists (select 1 from public.employees where user_id = '00000000-0000-0000-0000-00000000000e'), 'co-owner gets an employee record');
+select pg_temp.check(public.seats_used((select v from ids where k='acme')) = (select n from seats_before), 'co-owner does not use a seat');
+select pg_temp.expect_error(
+  $q$update public.company_memberships set role = 'manager' where user_id = '00000000-0000-0000-0000-00000000000a'$q$,
+  '%founder%', 'a co-owner cannot demote the founder');
+select pg_temp.expect_error(
+  $q$delete from public.company_memberships where user_id = '00000000-0000-0000-0000-00000000000a'$q$,
+  '%founder%', 'a co-owner cannot remove the founder');
+delete from public.companies where id = (select v from ids where k='acme');
+select pg_temp.check(exists (select 1 from public.companies where id = (select v from ids where k='acme')), 'a co-owner cannot delete the workspace');
+
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000d');
+select pg_temp.expect_error(
+  $q$update public.company_memberships set role = 'manager' where user_id = '00000000-0000-0000-0000-00000000000e'$q$,
+  'Only an owner%', 'an administrator cannot demote a co-owner');
+select pg_temp.expect_error(
+  $q$delete from public.company_memberships where user_id = '00000000-0000-0000-0000-00000000000e'$q$,
+  'Only an owner%', 'an administrator cannot remove a co-owner');
+select pg_temp.expect_error(
+  $q$update public.company_memberships set role = 'owner' where user_id = '00000000-0000-0000-0000-00000000000c'$q$,
+  'Only an owner%', 'an administrator cannot make someone a co-owner');
+
+select pg_temp.as_admin();
+update public.subscriptions set seat_limit = (select n from seats_before) where company_id = (select v from ids where k='acme');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+select pg_temp.expect_error(
+  $q$update public.company_memberships set role = 'manager' where user_id = '00000000-0000-0000-0000-00000000000e'$q$,
+  'SEAT_LIMIT%', 'demoting a co-owner needs a free seat');
+select pg_temp.as_admin();
+update public.subscriptions set seat_limit = 100 where company_id = (select v from ids where k='acme');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+update public.company_memberships set role = 'manager' where user_id = '00000000-0000-0000-0000-00000000000e';
+select pg_temp.check(public.seats_used((select v from ids where k='acme')) = (select n from seats_before) + 1, 'a demoted co-owner uses a seat again');
+update public.company_memberships set role = 'owner' where user_id = '00000000-0000-0000-0000-00000000000e';
+select pg_temp.check((select role from public.company_memberships where user_id = '00000000-0000-0000-0000-00000000000e') = 'owner', 'an owner can make a member a co-owner');
+
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000e');
+delete from public.company_memberships where user_id = '00000000-0000-0000-0000-00000000000e';
+select pg_temp.as_admin();
+select pg_temp.check(not exists (select 1 from public.company_memberships where user_id = '00000000-0000-0000-0000-00000000000e'), 'a co-owner can leave');
 
 -- Anonymous access ----------------------------------------------------------------
 set local role anon;

@@ -144,7 +144,8 @@ export async function inviteMember(_: SettingsState, fd: FormData): Promise<Sett
   const parsed = inviteSchema.safeParse(formToObject(fd));
   if (!parsed.success) return { fieldErrors: fieldErrors(parsed.error) };
   const v = parsed.data;
-  if (v.role === "admin" && ctx.role !== "owner") return { error: "Only the owner can invite administrators." };
+  if (v.role === "admin" && ctx.role !== "owner") return { error: "Only an owner can invite administrators." };
+  if (v.role === "owner" && ctx.role !== "owner") return { error: "Only an owner can invite co-owners." };
 
   const supabase = await createClient();
   const { data: existing } = await supabase
@@ -174,13 +175,14 @@ export async function inviteMember(_: SettingsState, fd: FormData): Promise<Sett
 
   const link = `${env.appUrl}/invite/${token}`;
   const inviter = ctx.profile?.full_name || ctx.user.email;
+  const asWhat = v.role === "owner" ? " as a co-owner" : "";
   const sent = await sendEmail({
     to: v.email,
-    subject: `${inviter} invited you to ${ctx.company.name} on WorkloadIQ`,
-    text: `${inviter} invited you to join ${ctx.company.name} on WorkloadIQ.\n\nAccept: ${link}\n\nThis link expires in 7 days.`,
+    subject: `${inviter} invited you to ${ctx.company.name}${asWhat} on WorkloadIQ`,
+    text: `${inviter} invited you to join ${ctx.company.name}${asWhat} on WorkloadIQ.\n\nAccept: ${link}\n\nThis link expires in 7 days.`,
     html: emailLayout(
       `Join ${escapeHtml(ctx.company.name)} on WorkloadIQ`,
-      `${escapeHtml(inviter)} invited you to join <b>${escapeHtml(ctx.company.name)}</b>. This link expires in 7 days.`,
+      `${escapeHtml(inviter)} invited you to join <b>${escapeHtml(ctx.company.name)}</b>${asWhat}. This link expires in 7 days.`,
       { label: "Accept invitation", url: link },
     ),
   });
@@ -207,9 +209,10 @@ export async function changeMemberRole(membershipId: string, role: string): Prom
   const ctx = await getAppContext();
   if (!ctx || !isAdminRole(ctx.role)) return { ok: false, error: "Only owners and administrators can change roles." };
   if (ctx.preview) return { ok: false, error: PREVIEW_READ_ONLY };
-  const r = z.enum(["admin", "manager", "employee"]).safeParse(role);
+  const r = z.enum(["owner", "admin", "manager", "employee"]).safeParse(role);
   if (!r.success || !z.uuid().safeParse(membershipId).success) return { ok: false, error: "Invalid role." };
-  if (r.data === "admin" && ctx.role !== "owner") return { ok: false, error: "Only the owner can grant administrator access." };
+  if (r.data === "admin" && ctx.role !== "owner") return { ok: false, error: "Only an owner can grant administrator access." };
+  if (r.data === "owner" && ctx.role !== "owner") return { ok: false, error: "Only an owner can make someone a co-owner." };
   const supabase = await createClient();
   // The database also guards this (owner protection, no self-promotion).
   const { data, error } = await supabase
@@ -266,7 +269,9 @@ export async function leaveWorkspace(): Promise<ActionResult> {
   const ctx = await getAppContext();
   if (!ctx) return { ok: false, error: "Your session has expired." };
   if (ctx.preview) return { ok: false, error: PREVIEW_READ_ONLY };
-  if (ctx.role === "owner") return { ok: false, error: "Owners can't leave their own workspace. Delete it instead, or transfer ownership first." };
+  if (ctx.role === "owner" && ctx.company.created_by === ctx.user.id) {
+    return { ok: false, error: "As the founder you can't leave your own workspace. Delete it instead." };
+  }
   const supabase = await createClient();
   const { error } = await supabase.from("company_memberships").delete().eq("company_id", ctx.company.id).eq("user_id", ctx.user.id);
   if (error) return { ok: false, error: friendlyError(error) };
@@ -278,6 +283,7 @@ export async function leaveWorkspace(): Promise<ActionResult> {
 export async function deleteWorkspace(confirmName: string): Promise<ActionResult> {
   const ctx = await getAppContext();
   if (!ctx || ctx.role !== "owner") return { ok: false, error: "Only the owner can delete this workspace." };
+  if (!(await isFounder(ctx))) return { ok: false, error: "Only the person who created this workspace can delete it." };
   if (ctx.preview) return { ok: false, error: PREVIEW_READ_ONLY };
   if (confirmName.trim() !== ctx.company.name) return { ok: false, error: "Type the workspace name exactly to confirm." };
   if (ctx.subscription.stripe_subscription_id && ["active", "trialing", "past_due"].includes(ctx.subscription.status) && !ctx.subscription.cancel_at_period_end) {
@@ -289,6 +295,15 @@ export async function deleteWorkspace(confirmName: string): Promise<ActionResult
   (await cookies()).delete(ACTIVE_COMPANY_COOKIE);
   refresh();
   return { ok: true };
+}
+
+/** The founder created the workspace. If their account is gone, every owner counts as founder. */
+async function isFounder(ctx: NonNullable<Awaited<ReturnType<typeof getAppContext>>>) {
+  const founder = ctx.company.created_by;
+  if (!founder || founder === ctx.user.id) return true;
+  const supabase = await createClient();
+  const { data } = await supabase.from("company_memberships").select("id").eq("company_id", ctx.company.id).eq("user_id", founder).maybeSingle();
+  return !data;
 }
 
 // ---------- Personal profile & notifications --------------------------------

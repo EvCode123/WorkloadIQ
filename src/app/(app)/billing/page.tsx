@@ -1,3 +1,4 @@
+import { seatsUsed } from "@/lib/data/seats";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { AlertTriangle, CheckCircle2, CreditCard, Gift, Info, Settings2 } from "lucide-react";
@@ -41,8 +42,8 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   if (sp.checkout === "done") checkoutResult = "synced";
 
   const supabase = await createClient();
-  const [{ count: employees }, { count: projects }] = await Promise.all([
-    supabase.from("employees").select("id", { count: "exact", head: true }).eq("company_id", ctx.company.id).eq("status", "active"),
+  const [employees, { count: projects }] = await Promise.all([
+    seatsUsed(ctx.company.id),
     supabase.from("projects").select("id", { count: "exact", head: true }).eq("company_id", ctx.company.id).neq("status", "archived"),
   ]);
   const sub = ctx.subscription;
@@ -132,7 +133,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
               </div>
             )}
           </div>
-          <Usage label="Active employees" used={employees ?? 0} limit={sub.seat_limit} />
+          <Usage label="Active employees (owners are free)" used={employees ?? 0} limit={sub.seat_limit} />
           <Usage label="Active projects" used={projects ?? 0} limit={sub.project_limit} />
         </CardBody>
       </Card>

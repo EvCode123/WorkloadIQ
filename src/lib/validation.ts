@@ -175,7 +175,7 @@ export const settingsSchema = z
 
 export const inviteSchema = z.object({
   email: emailSchema,
-  role: z.enum(["admin", "manager", "employee"]),
+  role: z.enum(["owner", "admin", "manager", "employee"]),
   employeeId: optionalUuid,
 });
 

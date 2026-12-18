@@ -216,6 +216,41 @@ export const GUIDES: Guide[] = [
     ],
   },
   {
+    id: "invite-co-owner",
+    title: "Invite an employee or a co-owner",
+    summary: "Give someone a login as an employee, or as a co-owner who can do everything you can, at no extra cost.",
+    roles: ["owner"],
+    steps: [
+      {
+        path: "/settings/members",
+        target: "#inv-email",
+        title: "Who to invite",
+        body: "Type the email address they'll sign in with. They'll get a link that works once and expires in 7 days.",
+      },
+      {
+        target: t("invite-role"),
+        title: "Employee or co-owner",
+        body: "Employees see their own tasks and workload. Co-owners can do everything you can, including billing, members and settings. Managers and administrators sit in between.",
+      },
+      {
+        target: t("invite-role-owner"),
+        title: "Co-owners are free",
+        body: "Owners don't use a seat, so a co-owner doesn't add to your plan's cost, even if they also take on tasks. A workspace can have up to 5 owners. Click Co-owner to select it.",
+        advance: "click",
+      },
+      {
+        target: t("invite-send"),
+        title: "Send the invite",
+        body: "When you're ready, click Invite co-owner. If email isn't set up, you'll get a link to send them yourself.",
+      },
+      {
+        target: t("members-list"),
+        title: "Change roles later",
+        body: "Everyone with access is listed here. Use a person's role menu to make them a co-owner or change them back. As the founder, your own owner role can't be changed or removed, and only you can delete the workspace.",
+      },
+    ],
+  },
+  {
     id: "who-has-room",
     title: "See who has room for more work",
     summary: "Find people with free time this week and in the weeks ahead.",
