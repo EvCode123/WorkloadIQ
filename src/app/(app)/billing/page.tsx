@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { AlertTriangle, CheckCircle2, CreditCard, Info, Settings2 } from "lucide-react";
+import { AlertTriangle, CheckCircle2, CreditCard, Gift, Info, Settings2 } from "lucide-react";
 import { requireContext } from "@/lib/data/context";
 import { createClient } from "@/lib/supabase/server";
 import { PLANS, PLAN_ORDER, FEATURE_LABELS, ACTIVE_STATUSES, FREE_BETA_FEATURES, isFreeBetaFeature, type Feature } from "@/lib/plans";
@@ -10,6 +10,7 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { PlanCard } from "@/components/billing/plan-card";
 import { PlanAction, SubscriptionActions } from "./actions";
+import { PromoForm } from "./promo-form";
 
 export const metadata: Metadata = { title: "Billing" };
 
@@ -21,9 +22,10 @@ const STATUS: Record<string, { label: string; tone: "green" | "orange" | "red" |
   incomplete: { label: "Awaiting payment", tone: "orange" },
   paused: { label: "Paused", tone: "neutral" },
   demo: { label: "Demo", tone: "violet" },
+  promo: { label: "Free with promo", tone: "green" },
 };
 
-export default async function BillingPage({ searchParams }: { searchParams: Promise<{ checkout?: string; canceled?: string }> }) {
+export default async function BillingPage({ searchParams }: { searchParams: Promise<{ checkout?: string; canceled?: string; promo?: string }> }) {
   const ctx = await requireContext();
   if (ctx.role !== "owner") redirect(`${ctx.base}/dashboard?denied=1`);
   const sp = await searchParams;
@@ -48,7 +50,10 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   const paidActive = Boolean(sub.stripe_subscription_id) && ACTIVE_STATUSES.has(sub.status) && sub.status !== "demo";
   const status = STATUS[sub.status] ?? { label: sub.status, tone: "neutral" as const };
   const fmt = (iso: string) => new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: ctx.company.timezone }).format(new Date(iso));
-  const disabledReason = ctx.company.is_demo ? "Not available in demo" : !configured ? "Billing not configured" : undefined;
+  const onPromo = sub.status === "promo" && Boolean(sub.current_period_end);
+  const canRedeem = !ctx.company.is_demo && !paidActive && !onPromo;
+  const promoPrefill = typeof sp.promo === "string" && /^[A-Za-z0-9_-]{1,40}$/.test(sp.promo) ? sp.promo.toUpperCase() : "";
+  const disabledReason = ctx.company.is_demo ? "Not available in demo" : !configured ? "Not available yet" : undefined;
 
   return (
     <div className="space-y-6">
@@ -77,20 +82,28 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
         </Banner>
       )}
 
+      {onPromo && sub.current_period_end && (
+        <Banner tone="green" icon={Gift} title={`Free ${current.name} plan until ${fmt(sub.current_period_end)}`}>
+          Your promo code gives you the {current.name} plan at no charge. No card is needed and nothing will be billed. When it ends, the workspace moves to the Free plan automatically unless you choose a paid plan. Nothing is deleted. Choosing a paid plan before then starts billing straight away and ends the free period.
+        </Banner>
+      )}
+
       {!configured && !ctx.company.is_demo && (
         <Card>
-          <CardHeader title="Billing isn't connected yet" description="Stripe needs to be configured on the server before plans can be purchased. No payments can be taken until then, and your workspace stays on its current plan." />
+          <CardHeader
+            title="Paid plans aren't open yet"
+            description="You can use WorkloadIQ on the Free plan, or enter a promo code to use a paid plan for free. Nothing can be charged until paid plans open."
+          />
           <CardBody className="pt-0">
-            <div className="flex gap-3 rounded-xl border border-border bg-surface-2 p-4">
-              <Settings2 className="mt-0.5 h-4 w-4 shrink-0 text-muted" />
-              <div className="text-sm">
-                <p className="font-medium text-fg">Missing server configuration</p>
-                <ul className="mt-1.5 list-disc space-y-1 pl-4 text-muted">
-                  {issues.map((i) => <li key={i}>{i}</li>)}
-                </ul>
-                <p className="mt-2 text-xs text-subtle">See &ldquo;Stripe billing&rdquo; in the README for step-by-step setup.</p>
-              </div>
-            </div>
+            <details className="group rounded-xl border border-border bg-surface-2 p-4 text-sm">
+              <summary className="flex cursor-pointer list-none items-center gap-2 font-medium text-muted hover:text-fg">
+                <Settings2 className="h-4 w-4 shrink-0" /> Setup details for the site administrator
+              </summary>
+              <ul className="mt-2 list-disc space-y-1 pl-10 text-muted">
+                {issues.map((i) => <li key={i}>{i}</li>)}
+              </ul>
+              <p className="mt-2 pl-6 text-xs text-subtle">See &ldquo;Stripe billing&rdquo; in the README for step-by-step setup.</p>
+            </details>
           </CardBody>
         </Card>
       )}
@@ -104,7 +117,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
               <Badge tone={status.tone} dot>{status.label}</Badge>
             </div>
             <p className="mt-1 text-sm text-muted">
-              {ctx.company.is_demo ? `Demo access to ${current.name} features · no charge` : current.priceMonthly ? `$${current.priceMonthly} / month` : "No charge"}
+              {ctx.company.is_demo ? `Demo access to ${current.name} features · no charge` : onPromo && sub.current_period_end ? `Free with promo code · until ${fmt(sub.current_period_end)}` : current.priceMonthly ? `$${current.priceMonthly} / month` : "No charge"}
               {sub.current_period_end && paidActive && (sub.cancel_at_period_end ? ` · ends ${fmt(sub.current_period_end)}` : ` · renews ${fmt(sub.current_period_end)}`)}
             </p>
             {sub.cancel_at_period_end && paidActive && (
@@ -123,6 +136,15 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
           <Usage label="Active projects" used={projects ?? 0} limit={sub.project_limit} />
         </CardBody>
       </Card>
+
+      {canRedeem && (
+        <Card>
+          <CardHeader title="Have a promo code?" description="Enter it here to use a paid plan for free. No card needed." />
+          <CardBody className="pt-0">
+            <PromoForm initialCode={promoPrefill} />
+          </CardBody>
+        </Card>
+      )}
 
       <section>
         <h2 className="mb-3 text-base font-semibold text-fg">Plans</h2>

@@ -27,7 +27,7 @@ const INDUSTRIES = [
   "Other",
 ];
 
-export function OnboardingWizard({ defaultName, hasDemo, isAdditional }: { defaultName: string; hasDemo: boolean; isAdditional: boolean }) {
+export function OnboardingWizard({ defaultName, hasDemo, isAdditional, next }: { defaultName: string; hasDemo: boolean; isAdditional: boolean; next?: string }) {
   const [state, action] = useActionState(createCompany, undefined);
   const [step, setStep] = useState(0);
   const [demoPending, startDemo] = useTransition();
@@ -84,6 +84,7 @@ export function OnboardingWizard({ defaultName, hasDemo, isAdditional }: { defau
 
       <Card className="p-6 sm:p-8">
         <form action={action} noValidate>
+          {next && <input type="hidden" name="next" value={next} />}
           {state?.error && <p className="mb-4 rounded-lg bg-st-over-soft px-3 py-2 text-sm text-st-over-ink" role="alert">{state.error}</p>}
 
           <div className={cn("space-y-5", step !== 0 && "hidden")}>

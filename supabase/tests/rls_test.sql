@@ -246,6 +246,63 @@ select pg_temp.check(public.generate_deadline_notifications() >= 1, 'deadline jo
 select pg_temp.check(public.generate_deadline_notifications() >= 1, 'deadline job idempotent');
 select pg_temp.check((select count(*) from public.notifications where type = 'overdue' and company_id = (select v from ids where k='acme')) = 1, 'one overdue notification (deduped)');
 
+-- Promo codes -------------------------------------------------------------------
+create or replace function pg_temp.expect_error(stmt text, pattern text, msg text) returns void language plpgsql as $$
+begin
+  begin
+    execute stmt;
+  exception when others then
+    if sqlerrm like pattern then raise notice 'ok - %', msg; return; end if;
+    raise exception 'ASSERTION FAILED: % (got: %)', msg, sqlerrm;
+  end;
+  raise exception 'ASSERTION FAILED: % (no error)', msg;
+end $$;
+grant all on ids to authenticated;
+
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+select pg_temp.expect_error(format('select public.redeem_promo_code(%L, %L)', (select v from ids where k='acme'), 'IQ2027'), 'PROMO_FORBIDDEN%', 'employee cannot redeem');
+select pg_temp.expect_error('select 1 from public.promo_codes', '%permission denied%', 'clients cannot read promo codes');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000d');
+select pg_temp.expect_error(format('select public.redeem_promo_code(%L, %L)', (select v from ids where k='acme'), 'IQ2027'), 'PROMO_FORBIDDEN%', 'admin (not owner) cannot redeem');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+select pg_temp.expect_error(format('select public.redeem_promo_code(%L, %L)', (select v from ids where k='acme'), 'IQ2027'), 'PROMO_FORBIDDEN%', 'other company''s owner cannot redeem');
+
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+select pg_temp.expect_error(format('select public.redeem_promo_code(%L, %L)', (select v from ids where k='acme'), 'NOPE123'), 'PROMO_INVALID%', 'unknown code rejected');
+select pg_temp.check((select plan from public.redeem_promo_code((select v from ids where k='acme'), ' iq2027 ')) = 'business', 'owner redeems IQ2027 (case/space-insensitive)');
+select pg_temp.check((select status = 'promo' and plan = 'business' and seat_limit = 150 and project_limit is null
+                        and current_period_end between now() + interval '89 days' and now() + interval '93 days'
+                      from public.subscriptions where company_id = (select v from ids where k='acme')), 'acme on Business promo for 3 months');
+select pg_temp.expect_error(format('select public.redeem_promo_code(%L, %L)', (select v from ids where k='acme'), 'IQ2027'), 'PROMO_USED%', 'same code cannot be used twice');
+select pg_temp.check((select count(*) from public.promo_redemptions) = 1, 'owner sees own redemption');
+select pg_temp.expect_error(format('insert into public.promo_redemptions (company_id, code, plan, ends_at) values (%L, %L, %L, now())', (select v from ids where k='acme'), 'IQ2027', 'business'), '%permission denied%', 'clients cannot write redemptions');
+select pg_temp.expect_error('select public.expire_promotions()', '%permission denied%', 'clients cannot run expiry');
+
+-- Promo lifts the seat limit while active ...
+insert into public.employees (company_id, full_name, weekly_hours)
+  select v, 'Promo Hire ' || g, 40 from ids, generate_series(1, 3) g where k = 'acme';
+select pg_temp.check((select count(*) from public.employees where company_id = (select v from ids where k='acme') and status = 'active') > 3, 'promo allows more than 3 employees');
+
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+select pg_temp.check((select count(*) from public.promo_redemptions) = 0, 'other company cannot see redemptions');
+
+-- ... and once it ends the workspace is Free again, even before the daily job runs.
+select pg_temp.as_admin();
+update public.subscriptions set current_period_end = now() - interval '1 minute' where company_id = (select v from ids where k='acme');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+select pg_temp.expect_error(format('insert into public.employees (company_id, full_name, weekly_hours) values (%L, %L, 40)', (select v from ids where k='acme'), 'Too Many'), 'SEAT_LIMIT%', 'ended promo falls back to Free seat limit');
+select pg_temp.as_admin();
+select pg_temp.check(public.expire_promotions() >= 1, 'expiry job runs');
+select pg_temp.check((select plan = 'free' and status = 'active' and seat_limit = 3 and project_limit = 2 from public.subscriptions where company_id = (select v from ids where k='acme')), 'expired promo written back to Free');
+
+-- Limited codes
+insert into public.promo_codes (code, plan, months, max_redemptions) values ('TESTONCE', 'growth', 1, 1);
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+select pg_temp.check((select plan from public.redeem_promo_code((select v from ids where k='globex'), 'testonce')) = 'growth', 'limited code redeemed');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+select pg_temp.expect_error(format('select public.redeem_promo_code(%L, %L)', (select v from ids where k='acme'), 'TESTONCE'), 'PROMO_INVALID%', 'used-up code rejected');
+select pg_temp.as_admin();
+
 -- Anonymous access ----------------------------------------------------------------
 set local role anon;
 do $$ begin

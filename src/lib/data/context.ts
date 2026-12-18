@@ -4,7 +4,7 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import type { Database } from "@/lib/database.types";
-import { getPlan, planHasFeature, type Feature, type Plan } from "@/lib/plans";
+import { getPlan, planHasFeature, promoEnded, type Feature, type Plan } from "@/lib/plans";
 import { DEFAULT_SETTINGS, type EngineSettings } from "@/lib/workload/engine";
 import { WORKSPACE_HEADER, WORKSPACE_PATH_HEADER, isWorkspacePath, parseWorkspacePath, workspaceBase } from "@/lib/workspace-path";
 
@@ -92,7 +92,8 @@ export async function resolveAppPath(
     .eq("user_id", userId)
     .order("created_at", { ascending: true });
   const ms = (data ?? []).filter((m) => m.companies);
-  if (ms.length === 0) return "/onboarding";
+  // No workspace yet: create one first. Billing is remembered so promo/paid sign-ups land there next.
+  if (ms.length === 0) return pathname === "/billing" ? "/onboarding?next=/billing" : "/onboarding";
   const preferred = (await cookies()).get(ACTIVE_COMPANY_COOKIE)?.value;
   const m = ms.find((x) => x.company_id === preferred) ?? ms.find((x) => !x.companies!.is_demo) ?? ms[0];
   const target = m.role === "employee" && pathname === "/dashboard" ? "/my-work" + path.slice(pathname.length) : path;
@@ -126,7 +127,7 @@ export const getAppContext = cache(async (): Promise<AppContext | null> => {
   if (!companyRes.data || !settingsRes.data) return null;
 
   const settings = settingsRes.data;
-  const subscription: SubscriptionRow = subRes.data ?? {
+  const stored: SubscriptionRow = subRes.data ?? {
     company_id: active.companyId,
     plan: "free",
     status: "active",
@@ -139,6 +140,10 @@ export const getAppContext = cache(async (): Promise<AppContext | null> => {
     cancel_at_period_end: false,
     updated_at: new Date().toISOString(),
   };
+  // An ended promo is the Free plan, even before the daily job rewrites the row.
+  const subscription: SubscriptionRow = promoEnded(stored.status, stored.current_period_end)
+    ? { ...stored, plan: "free", status: "active", seat_limit: 3, project_limit: 2, current_period_end: null }
+    : stored;
   const effectivePlan = planHasFeature(subscription.plan, subscription.status, "projects") ? getPlan(subscription.plan) : getPlan("free");
 
   return {

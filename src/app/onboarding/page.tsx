@@ -6,7 +6,7 @@ import { OnboardingWizard } from "./wizard";
 
 export const metadata: Metadata = { title: "Set up your workspace" };
 
-export default async function OnboardingPage({ searchParams }: { searchParams: Promise<{ new?: string }> }) {
+export default async function OnboardingPage({ searchParams }: { searchParams: Promise<{ new?: string; next?: string }> }) {
   const user = await getUser();
   if (!user) redirect("/login?next=/onboarding");
   const memberships = await getMemberships();
@@ -27,6 +27,7 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
           defaultName={(user.user_metadata?.full_name as string | undefined) ?? ""}
           hasDemo={hasDemo}
           isAdditional={memberships.length > 0}
+          next={sp.next === "/billing" ? "/billing" : undefined}
         />
       </main>
     </div>

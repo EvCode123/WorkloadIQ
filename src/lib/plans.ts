@@ -155,7 +155,15 @@ export function minimumPlanFor(feature: Feature): Plan {
 }
 
 /** Subscription states in which paid features stay available. */
-export const ACTIVE_STATUSES = new Set(["active", "trialing", "past_due", "demo"]);
+export const ACTIVE_STATUSES = new Set(["active", "trialing", "past_due", "demo", "promo"]);
+
+/** How long a promo code lasts is stored in the database; this is the public offer text. */
+export const PROMO_OFFER = { plan: "business" as PlanId, months: 3 };
+
+/** A promo whose end date has passed counts as the Free plan (the daily job also rewrites the row). */
+export function promoEnded(status: string, periodEnd: string | null, now = Date.now()): boolean {
+  return status === "promo" && (!periodEnd || new Date(periodEnd).getTime() <= now);
+}
 
 export function planHasFeature(planId: string, status: string, feature: Feature): boolean {
   if (isFreeBetaFeature(feature)) return true;

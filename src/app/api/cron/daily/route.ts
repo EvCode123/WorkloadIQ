@@ -31,6 +31,8 @@ export async function GET(req: NextRequest) {
   const started = Date.now();
   const { data: notified, error: notifyError } = await admin.rpc("generate_deadline_notifications");
   if (notifyError) console.error("[cron] notifications", notifyError.message);
+  const { data: promosEnded, error: promoError } = await admin.rpc("expire_promotions");
+  if (promoError) console.error("[cron] promotions", promoError.message);
 
   let companies = 0;
   let failures = 0;
@@ -60,5 +62,5 @@ export async function GET(req: NextRequest) {
     if (!rows || rows.length < pageSize) break;
   }
 
-  return NextResponse.json({ notifications: notified ?? 0, snapshots: companies, failures, ms: Date.now() - started });
+  return NextResponse.json({ notifications: notified ?? 0, promotionsEnded: promosEnded ?? 0, snapshots: companies, failures, ms: Date.now() - started });
 }

@@ -1,7 +1,7 @@
 import "server-only";
 import Stripe from "stripe";
 import { env, features } from "@/lib/env";
-import { PLANS, type PlanId } from "@/lib/plans";
+import { PLANS, promoEnded, type PlanId } from "@/lib/plans";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
@@ -56,8 +56,10 @@ export async function syncSubscription(companyId: string, sub: Stripe.Subscripti
   const customerId = typeof sub.customer === "string" ? sub.customer : sub.customer.id;
 
   // Ignore events for an older subscription once the company has moved to a newer one.
-  const { data: current } = await admin.from("subscriptions").select("stripe_subscription_id, status").eq("company_id", companyId).maybeSingle();
+  const { data: current } = await admin.from("subscriptions").select("stripe_subscription_id, status, current_period_end").eq("company_id", companyId).maybeSingle();
   if (current?.status === "demo") return;
+  // Don't let an unfinished checkout end a promo that is still running.
+  if (current?.status === "promo" && !promoEnded(current.status, current.current_period_end) && !(plan !== null && PAID_STATUSES.has(sub.status))) return;
   if (current?.stripe_subscription_id && current.stripe_subscription_id !== sub.id && !PAID_STATUSES.has(sub.status)) return;
 
   const paid = plan !== null && PAID_STATUSES.has(sub.status);

@@ -41,7 +41,8 @@ export async function createCompany(_: OnboardingState, formData: FormData): Pro
   });
   if (error || !companyId) return { error: friendlyError(error, "We couldn't create your workspace. Please try again.") };
   await activate(companyId);
-  redirect(`/w/${companyId}/dashboard?welcome=1`);
+  // Only one follow-up destination is allowed, so this can't become an open redirect.
+  redirect(formData.get("next") === "/billing" ? `/w/${companyId}/billing` : `/w/${companyId}/dashboard?welcome=1`);
 }
 
 export async function createDemoWorkspace(): Promise<OnboardingState> {

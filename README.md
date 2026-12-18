@@ -78,7 +78,7 @@ Only variables prefixed `NEXT_PUBLIC_` reach the browser. Those are the app URL,
 2. Apply the migrations **in filename order**. Pick one method:
    - **CLI (recommended):** `npx supabase login`, then `npx supabase link --project-ref <ref>`, then `npx supabase db push`.
    - **SQL editor (easiest):** open `supabase/setup.sql`, copy the whole file, paste it into **SQL Editor → New query** and press **Run**. Do this once, on a new, empty project. The file is the migrations below joined together (`npm run db:bundle` regenerates it).
-   - **Updating a project you already set up:** run only the migration files added since, e.g. `supabase/migrations/20261219000005_employee_privacy.sql`, the same way. Each is safe to run more than once.
+   - **Updating a project you already set up:** run only the migration files added since, e.g. `supabase/migrations/20261220000006_promo_codes.sql`, the same way. Each is safe to run more than once.
    - **SQL editor, file by file:** paste and run each file in `supabase/migrations/` one at a time, in this order:
      1. `20261218000001_schema.sql`: tables, indexes, constraints
      2. `20261218000002_security.sql`: Row Level Security policies and role helpers
@@ -123,6 +123,35 @@ How it works:
 
 ---
 
+## Promo codes
+
+A workspace owner can enter a promo code on **Billing** to use a paid plan for free. No card is needed, and it works even before Stripe is set up. The launch code `IQ2027` gives the **Business plan free for 3 months**.
+
+- **Checks happen in the database:** `redeem_promo_code()` makes sure the caller owns the workspace and that it isn't a demo, the code is active and not used up, the workspace hasn't used this code before, and it has no paid Stripe subscription.
+- **Clients can't read the codes:** the `promo_codes` table has no read policies.
+- **When the period ends,** the workspace counts as Free straight away (in the app and in the database's seat and project limits), and the daily job writes the Free plan back. Nothing is deleted. If the workspace then has more than 3 active employees, those people stay active, but no new ones can be activated until it's back under the limit.
+- **Paying during a promo:** if the owner subscribes, Stripe takes over and the free period ends.
+
+Manage codes in the Supabase **SQL Editor**:
+
+```sql
+-- Add a code: Growth plan free for 1 month, first 50 workspaces, redeemable until June 30, 2027
+insert into public.promo_codes (code, plan, months, max_redemptions, redeemable_until, description)
+values ('SPRING27', 'growth', 1, 50, '2027-06-30 23:59:59+00', 'Spring offer');
+
+-- Stop a code being redeemed (workspaces that already used it keep their free period)
+update public.promo_codes set active = false where code = 'IQ2027';
+
+-- Who has used a code
+select c.name, r.code, r.plan, r.redeemed_at, r.ends_at
+from public.promo_redemptions r join public.companies c on c.id = r.company_id
+order by r.redeemed_at desc;
+```
+
+Codes are stored in UPPER CASE. Customers can type them in any case.
+
+---
+
 ## AI assistant (WorkloadIQ Intelligence)
 
 **Status: beta, free on every plan.** Intelligence is under development, so it is not part of any paid plan. `FREE_BETA_FEATURES` in `src/lib/plans.ts` makes it available to every workspace, and the pricing and billing pages say it's free. To make it paid later, remove `ai_assistant` from that list and add it back to the plans that should include it.
@@ -155,8 +184,9 @@ Without email, invitations show a copyable link to share yourself, and notificat
 
 ## Daily job
 
-`/api/cron/daily` does two things:
+`/api/cron/daily` does three things:
 - creates deadline-approaching and overdue notifications (de-duplicated);
+- moves workspaces whose promo period has ended back to the Free plan;
 - records each company's daily workload snapshot, which powers trends and history.
 
 It requires `Authorization: Bearer $CRON_SECRET`.

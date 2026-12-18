@@ -157,3 +157,64 @@ export async function openBillingPortal(): Promise<BillingResult> {
   }
   redirect(url);
 }
+
+// ---------- Promo codes --------------------------------------------------------
+
+const promoSchema = z
+  .string()
+  .trim()
+  .min(3, "Enter a promo code.")
+  .max(40, "That promo code isn't valid.")
+  .regex(/^[A-Za-z0-9_-]+$/, "That promo code isn't valid.");
+
+/** In-memory throttle per user (per server instance) against guessing codes. */
+const promoAttempts = new Map<string, number[]>();
+function promoThrottled(userId: string, max = 10, windowMs = 60 * 60 * 1000): boolean {
+  const now = Date.now();
+  const recent = (promoAttempts.get(userId) ?? []).filter((t) => now - t < windowMs);
+  recent.push(now);
+  promoAttempts.set(userId, recent);
+  return recent.length > max;
+}
+
+const PROMO_ERRORS: Record<string, string> = {
+  PROMO_FORBIDDEN: "Only the workspace owner can redeem a promo code.",
+  PROMO_DEMO: "Promo codes can't be used in a demo workspace. Create your real workspace first.",
+  PROMO_INVALID: "That promo code isn't valid.",
+  PROMO_USED: "This workspace has already used that promo code.",
+  PROMO_PAID: "This workspace already has a paid subscription, so a promo code can't be added.",
+};
+
+/**
+ * Redeem a promo code. Everything is checked in the database by
+ * redeem_promo_code(): who you are, the code, and the workspace. No payment is
+ * involved, so nothing here touches Stripe.
+ */
+export async function redeemPromoCode(code: string): Promise<BillingResult> {
+  const ctx = await getAppContext();
+  if (!ctx) return { ok: false, error: "Your session has expired. Please sign in again." };
+  if (ctx.role !== "owner") return { ok: false, error: PROMO_ERRORS.PROMO_FORBIDDEN };
+  if (ctx.company.is_demo) return { ok: false, error: PROMO_ERRORS.PROMO_DEMO };
+  const parsed = promoSchema.safeParse(code);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? PROMO_ERRORS.PROMO_INVALID };
+  if (promoThrottled(ctx.user.id)) return { ok: false, error: "Too many attempts. Please try again in an hour." };
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("redeem_promo_code", { p_company: ctx.company.id, p_code: parsed.data });
+  if (error) {
+    const key = /^(PROMO_[A-Z]+)/.exec(error.message)?.[1];
+    if (key === "PROMO_ACTIVE") return { ok: false, error: error.message.replace(/^PROMO_ACTIVE:\s*/, "") };
+    if (key && PROMO_ERRORS[key]) return { ok: false, error: PROMO_ERRORS[key] };
+    console.error("[billing] redeem promo", error.message);
+    return { ok: false, error: "We couldn't apply that code. Please try again." };
+  }
+  const row = data?.[0];
+  const plan = row ? PLANS[row.plan as PaidPlanId] : null;
+  revalidatePath("/", "layout");
+  return {
+    ok: true,
+    message: plan && row
+      ? `Promo applied: ${plan.name} plan free until ${new Date(row.ends_at).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}.`
+      : "Promo applied.",
+  };
+}

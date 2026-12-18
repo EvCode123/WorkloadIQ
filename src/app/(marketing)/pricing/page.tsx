@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { BrainCircuit } from "lucide-react";
-import { PLANS, PLAN_ORDER } from "@/lib/plans";
+import { BrainCircuit, Gift } from "lucide-react";
+import { PLANS, PLAN_ORDER, PROMO_OFFER } from "@/lib/plans";
 import { PlanCard } from "@/components/billing/plan-card";
 import { Badge } from "@/components/ui/badge";
 import { buttonClasses } from "@/components/ui/button";
@@ -30,7 +30,21 @@ export default function PricingPage() {
           />
         ))}
       </div>
-      <div className="mx-auto mt-8 flex max-w-3xl gap-4 rounded-2xl border border-border bg-surface p-5 shadow-card">
+      <div className="mx-auto mt-8 flex max-w-3xl flex-col gap-4 rounded-2xl border border-primary/40 bg-primary-soft/60 p-5 shadow-card sm:flex-row sm:items-center">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-white">
+          <Gift className="h-5 w-5" />
+        </span>
+        <div className="flex-1 text-sm">
+          <p className="font-semibold text-fg">Have a promo code?</p>
+          <p className="mt-1 text-muted">
+            Get the {PLANS[PROMO_OFFER.plan].name} plan free for {PROMO_OFFER.months} months. No card needed. Create your workspace, then enter the code on the Billing page. When the free period ends you move to the Free plan unless you choose to subscribe.
+          </p>
+        </div>
+        <Link href={`/signup?next=${encodeURIComponent("/billing")}`} className={buttonClasses("primary", "md", "shrink-0")}>
+          Redeem a code
+        </Link>
+      </div>
+      <div className="mx-auto mt-4 flex max-w-3xl gap-4 rounded-2xl border border-border bg-surface p-5 shadow-card">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary">
           <BrainCircuit className="h-5 w-5" />
         </span>
