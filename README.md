@@ -228,6 +228,17 @@ The engine lives in `src/lib/workload/` (`npm test` covers it).
 
 ---
 
+## Employee view (view as employee)
+
+Owners, admins and managers can see the app the way an employee does: click **View as employee** in the top bar (or **View as …** on an employee's page) and choose either **a specific person** (exactly their tasks, workload and menus; colleagues by name only) or **any employee** (the pages and menus with no one's data).
+
+- A yellow bar shows whose view you're in, with **Switch** and **Exit employee view**.
+- It's read-only: buttons and fields on the page are switched off, and every server action refuses to change data while the preview is on. Actions always run with your real role and identity, so a preview can never act as the employee.
+- Notifications, settings and billing are your own and aren't part of the preview.
+- The choice is kept in an httpOnly cookie (`wiq_view_as`, 8 hours) for that workspace, and it is checked on every request: only managers and above can preview, and only employees of the same workspace. No database change is needed.
+
+---
+
 ## Employee accounts
 
 A boss adds someone on **Employees**, opens their page and clicks **Invite to workspace** (role *Employee* is preselected). When the person accepts, their login is linked to that employee profile and they land on **My work**. Employees only see:

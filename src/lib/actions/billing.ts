@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import type Stripe from "stripe";
-import { getAppContext, type AppContext } from "@/lib/data/context";
+import { getAppContext, type AppContext, PREVIEW_READ_ONLY } from "@/lib/data/context";
 import { createClient } from "@/lib/supabase/server";
 import { env } from "@/lib/env";
 import { PLANS } from "@/lib/plans";
@@ -17,6 +17,7 @@ const planSchema = z.enum(PAID_PLANS as [PaidPlanId, ...PaidPlanId[]]);
 async function guard(): Promise<{ ctx: AppContext; stripe: Stripe } | { error: string }> {
   const ctx = await getAppContext();
   if (!ctx) return { error: "Your session has expired. Please sign in again." };
+  if (ctx.preview) return { error: PREVIEW_READ_ONLY };
   if (ctx.role !== "owner") return { error: "Only the workspace owner can manage billing." };
   if (ctx.company.is_demo) return { error: "Demo workspaces can't be billed. Create your real workspace to subscribe." };
   const issues = billingSetupIssues();
@@ -148,6 +149,7 @@ export async function openBillingPortal(): Promise<BillingResult> {
   if ("error" in g) return { ok: false, error: g.error };
   const { ctx, stripe } = g;
   if (!ctx.subscription.stripe_customer_id) return { ok: false, error: "You don't have billing details yet. Choose a plan first." };
+  if (ctx.preview) return { ok: false, error: PREVIEW_READ_ONLY };
   let url: string;
   try {
     const session = await stripe.billingPortal.sessions.create({ customer: ctx.subscription.stripe_customer_id, return_url: `${env.appUrl}${ctx.base}/billing` });
@@ -193,6 +195,7 @@ const PROMO_ERRORS: Record<string, string> = {
 export async function redeemPromoCode(code: string): Promise<BillingResult> {
   const ctx = await getAppContext();
   if (!ctx) return { ok: false, error: "Your session has expired. Please sign in again." };
+  if (ctx.preview) return { ok: false, error: PREVIEW_READ_ONLY };
   if (ctx.role !== "owner") return { ok: false, error: PROMO_ERRORS.PROMO_FORBIDDEN };
   if (ctx.company.is_demo) return { ok: false, error: PROMO_ERRORS.PROMO_DEMO };
   const parsed = promoSchema.safeParse(code);

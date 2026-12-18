@@ -9,6 +9,20 @@ import { DEFAULT_SETTINGS, type EngineSettings } from "@/lib/workload/engine";
 import { WORKSPACE_HEADER, WORKSPACE_PATH_HEADER, isWorkspacePath, parseWorkspacePath, workspaceBase } from "@/lib/workspace-path";
 
 export const ACTIVE_COMPANY_COOKIE = "wiq_company";
+/** "<companyId>:<employeeId>" or "<companyId>:generic" while a manager previews the employee view. */
+export const VIEW_AS_COOKIE = "wiq_view_as";
+export const PREVIEW_READ_ONLY = "You're in employee view, which is read-only. Exit employee view to make changes.";
+
+/** Set while a manager is looking at the app the way an employee would. */
+export interface EmployeePreview {
+  /** The employee being previewed; null for a generic employee with no data. */
+  employeeId: string | null;
+  name: string | null;
+  /** The previewed employee's login, if they have one (tasks they created stay visible to them). */
+  userId: string | null;
+  /** The signed-in person's real role. */
+  realRole: Role;
+}
 
 export type Role = Database["public"]["Enums"]["member_role"];
 type Tables = Database["public"]["Tables"];
@@ -40,6 +54,12 @@ export interface AppContext {
   base: string;
   /** True when the URL named this workspace (false: fell back to the default). */
   fromUrl: boolean;
+  /**
+   * Employee view (managers and above only). While set, pages render with the
+   * employee role and the previewed employee's data only. Server actions always
+   * get the person's real role, and refuse to change anything while this is set.
+   */
+  preview: EmployeePreview | null;
 }
 
 export const isAdminRole = (r: Role) => r === "owner" || r === "admin";
@@ -146,21 +166,50 @@ export const getAppContext = cache(async (): Promise<AppContext | null> => {
     : stored;
   const effectivePlan = planHasFeature(subscription.plan, subscription.status, "projects") ? getPlan(subscription.plan) : getPlan("free");
 
+  const ownEmployeeId = empRes.data?.id ?? null;
+  const preview = await readPreview(active, supabase);
+  // Server actions keep the real role and identity, so a preview can never act as someone else.
+  const isAction = Boolean((await headers()).get("next-action"));
+  const asEmployee = preview && !isAction;
+
   return {
     user: { id: user.id, email: user.email ?? "" },
     profile: profileRes.data,
     memberships,
     company: companyRes.data,
-    role: active.role,
+    role: asEmployee ? "employee" : active.role,
     settings,
     engineSettings: engineSettingsFrom(settings),
     subscription,
     plan: effectivePlan,
-    employeeId: empRes.data?.id ?? null,
+    employeeId: asEmployee ? preview.employeeId : ownEmployeeId,
     base: workspaceBase(active.companyId),
     fromUrl: Boolean(fromUrl),
+    preview,
   };
 });
+
+/** Reads the employee-view cookie; only managers and above can preview, and only employees of this workspace. */
+async function readPreview(
+  active: Membership,
+  supabase: Awaited<ReturnType<typeof createClient>>,
+): Promise<EmployeePreview | null> {
+  if (!isManagerRole(active.role)) return null;
+  const raw = (await cookies()).get(VIEW_AS_COOKIE)?.value;
+  if (!raw) return null;
+  const [companyId, who] = raw.split(":");
+  if (companyId !== active.companyId || !who) return null;
+  if (who === "generic") return { employeeId: null, name: null, userId: null, realRole: active.role };
+  if (!/^[0-9a-f-]{36}$/i.test(who)) return null;
+  const { data } = await supabase
+    .from("employees")
+    .select("id, full_name, user_id")
+    .eq("company_id", active.companyId)
+    .eq("id", who)
+    .maybeSingle();
+  if (!data) return null;
+  return { employeeId: data.id, name: data.full_name, userId: data.user_id, realRole: active.role };
+}
 
 /** For pages: redirect to login/onboarding when there's no usable context. */
 export async function requireContext(): Promise<AppContext> {

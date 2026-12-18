@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
-import { getAppContext, hasFeature, isManagerRole } from "@/lib/data/context";
+import { getAppContext, hasFeature, isManagerRole, PREVIEW_READ_ONLY } from "@/lib/data/context";
 import { commentSchema, fieldErrors, formToObject, taskProgressSchema, taskSchema, TASK_STATUSES } from "@/lib/validation";
 import { friendlyError, type ActionResult } from "@/lib/utils";
 import { notifyWorkloadThresholds, emailAssignees } from "@/lib/notify";
@@ -25,6 +25,7 @@ function revalidateTaskViews(taskId?: string) {
 export async function saveTask(_: TaskFormState, formData: FormData): Promise<TaskFormState> {
   const ctx = await getAppContext();
   if (!ctx) return { error: "Your session has expired. Please sign in again." };
+  if (ctx.preview) return { error: PREVIEW_READ_ONLY };
   if (!isManagerRole(ctx.role)) return { error: "Only managers can create or edit tasks." };
 
   const parsed = taskSchema.safeParse(formToObject(formData));
@@ -104,6 +105,7 @@ export async function saveTask(_: TaskFormState, formData: FormData): Promise<Ta
 export async function updateTaskProgress(taskId: string, input: z.input<typeof taskProgressSchema>): Promise<ActionResult> {
   const ctx = await getAppContext();
   if (!ctx) return { ok: false, error: "Your session has expired." };
+  if (ctx.preview) return { ok: false, error: PREVIEW_READ_ONLY };
   if (!z.uuid().safeParse(taskId).success) return { ok: false, error: "Invalid task." };
   const parsed = taskProgressSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
@@ -141,6 +143,7 @@ const quickUpdateSchema = z.object({
 export async function quickUpdateTask(taskId: string, input: z.input<typeof quickUpdateSchema>): Promise<ActionResult> {
   const ctx = await getAppContext();
   if (!ctx) return { ok: false, error: "Your session has expired." };
+  if (ctx.preview) return { ok: false, error: PREVIEW_READ_ONLY };
   if (!z.uuid().safeParse(taskId).success) return { ok: false, error: "Invalid task." };
   const parsed = quickUpdateSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Invalid update." };
@@ -167,6 +170,7 @@ export async function quickUpdateTask(taskId: string, input: z.input<typeof quic
 export async function setTaskStatus(taskId: string, status: string): Promise<ActionResult> {
   const ctx = await getAppContext();
   if (!ctx) return { ok: false, error: "Your session has expired." };
+  if (ctx.preview) return { ok: false, error: PREVIEW_READ_ONLY };
   const s = z.enum(TASK_STATUSES).safeParse(status);
   if (!s.success || !z.uuid().safeParse(taskId).success) return { ok: false, error: "Invalid status." };
   const supabase = await createClient();
@@ -186,6 +190,7 @@ export async function setTaskStatus(taskId: string, status: string): Promise<Act
 export async function deleteTask(taskId: string): Promise<ActionResult> {
   const ctx = await getAppContext();
   if (!ctx || !isManagerRole(ctx.role)) return { ok: false, error: "Only managers can delete tasks." };
+  if (ctx.preview) return { ok: false, error: PREVIEW_READ_ONLY };
   const supabase = await createClient();
   const { data: assigned } = await supabase.from("task_assignments").select("employee_id").eq("task_id", taskId);
   const { error } = await supabase.from("tasks").delete().eq("id", taskId).eq("company_id", ctx.company.id);
@@ -199,6 +204,7 @@ export async function deleteTask(taskId: string): Promise<ActionResult> {
 export async function reassignTask(taskId: string, fromEmployeeId: string | null, toEmployeeId: string): Promise<ActionResult> {
   const ctx = await getAppContext();
   if (!ctx || !isManagerRole(ctx.role)) return { ok: false, error: "Only managers can reassign work." };
+  if (ctx.preview) return { ok: false, error: PREVIEW_READ_ONLY };
   const ids = z.array(z.uuid()).safeParse([taskId, toEmployeeId, ...(fromEmployeeId ? [fromEmployeeId] : [])]);
   if (!ids.success) return { ok: false, error: "Invalid reassignment." };
   const supabase = await createClient();
@@ -219,6 +225,7 @@ export async function reassignTask(taskId: string, fromEmployeeId: string | null
 export async function addComment(_: TaskFormState, formData: FormData): Promise<TaskFormState> {
   const ctx = await getAppContext();
   if (!ctx) return { error: "Your session has expired." };
+  if (ctx.preview) return { error: PREVIEW_READ_ONLY };
   const parsed = commentSchema.safeParse(formToObject(formData));
   if (!parsed.success) return { fieldErrors: fieldErrors(parsed.error) };
   const supabase = await createClient();
@@ -236,6 +243,7 @@ export async function addComment(_: TaskFormState, formData: FormData): Promise<
 export async function deleteComment(commentId: string, taskId: string): Promise<ActionResult> {
   const ctx = await getAppContext();
   if (!ctx) return { ok: false, error: "Your session has expired." };
+  if (ctx.preview) return { ok: false, error: PREVIEW_READ_ONLY };
   const supabase = await createClient();
   const { error, count } = await supabase.from("task_comments").delete({ count: "exact" }).eq("id", commentId).eq("company_id", ctx.company.id);
   if (error || !count) return { ok: false, error: "You can only delete your own comments." };

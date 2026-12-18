@@ -166,6 +166,56 @@ export const GUIDES: Guide[] = [
     ],
   },
   {
+    id: "view-as-employee",
+    title: "See what an employee sees",
+    summary: "Preview the app as one of your employees, or as any employee without anyone's data.",
+    roles: MANAGERS,
+    steps: [
+      {
+        target: t("view-as"),
+        title: "View as employee",
+        body: "This button shows WorkloadIQ the way an employee sees it. It's a preview only: you can look around, but nothing can be changed while you're in it. Click it.",
+        advance: "click",
+      },
+      {
+        target: t("view-as-choice"),
+        title: "Choose who to view as",
+        body: "Pick \u201cA specific person\u201d to see exactly what they see: their own tasks, deadlines and workload. Or pick \u201cAny employee\u201d to see the pages and menus an employee gets without anyone's data, which is handy when showing someone around.",
+      },
+      {
+        target: t("view-as-start"),
+        title: "Start employee view",
+        body: "Click Start employee view.",
+        advance: "click",
+      },
+      {
+        target: t("view-as-banner"),
+        title: "You're in employee view",
+        body: "This yellow bar stays at the top while you're previewing and says whose view you're seeing. Buttons on the page are switched off, so you can't change anything by accident.",
+      },
+      {
+        target: t("nav-mywork"),
+        title: "Their menu",
+        body: "Employees get a shorter menu: their own work, their workload, their tasks and projects. Manager pages such as the dashboard and reports aren't there.",
+      },
+      {
+        target: t("view-as-switch"),
+        title: "Switch person",
+        body: "Use Switch to look at someone else, or to change between a specific person and any employee.",
+      },
+      {
+        target: t("view-as-exit"),
+        title: "Go back to your own view",
+        body: "When you're done, click Exit employee view.",
+        advance: "click",
+      },
+      {
+        title: "Shortcut",
+        body: "You can also open an employee's page and click \u201cView as\u201d with their name to jump straight into their view.",
+      },
+    ],
+  },
+  {
     id: "who-has-room",
     title: "See who has room for more work",
     summary: "Find people with free time this week and in the weeks ahead.",

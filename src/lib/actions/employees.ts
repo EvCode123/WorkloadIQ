@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { getAppContext, isAdminRole, isManagerRole } from "@/lib/data/context";
+import { getAppContext, isAdminRole, isManagerRole, PREVIEW_READ_ONLY } from "@/lib/data/context";
 import { employeeSchema, fieldErrors, formToObject, timeOffSchema } from "@/lib/validation";
 import { friendlyError, type ActionResult } from "@/lib/utils";
 import { z } from "zod";
@@ -45,6 +45,7 @@ async function syncDepartments(employeeId: string, companyId: string, mainId: st
 export async function saveEmployee(_: FormState, formData: FormData): Promise<FormState> {
   const ctx = await getAppContext();
   if (!ctx) return { error: "Your session has expired. Please sign in again." };
+  if (ctx.preview) return { error: PREVIEW_READ_ONLY };
   const id = formData.get("id");
   const isEdit = typeof id === "string" && id.length > 0;
 
@@ -91,6 +92,7 @@ export async function saveEmployee(_: FormState, formData: FormData): Promise<Fo
 export async function deleteEmployee(employeeId: string): Promise<ActionResult> {
   const ctx = await getAppContext();
   if (!ctx || !isAdminRole(ctx.role)) return { ok: false, error: "Only owners and administrators can remove employees." };
+  if (ctx.preview) return { ok: false, error: PREVIEW_READ_ONLY };
   if (!z.uuid().safeParse(employeeId).success) return { ok: false, error: "Invalid employee." };
   const supabase = await createClient();
   const { data: emp } = await supabase.from("employees").select("user_id").eq("id", employeeId).eq("company_id", ctx.company.id).maybeSingle();
@@ -106,6 +108,7 @@ export async function deleteEmployee(employeeId: string): Promise<ActionResult> 
 export async function addTimeOff(_: FormState, formData: FormData): Promise<FormState> {
   const ctx = await getAppContext();
   if (!ctx || !isManagerRole(ctx.role)) return { error: "You don't have permission to manage availability." };
+  if (ctx.preview) return { error: PREVIEW_READ_ONLY };
   const parsed = timeOffSchema.safeParse(formToObject(formData));
   if (!parsed.success) return { fieldErrors: fieldErrors(parsed.error) };
   const supabase = await createClient();
@@ -124,6 +127,7 @@ export async function addTimeOff(_: FormState, formData: FormData): Promise<Form
 export async function deleteTimeOff(id: string, employeeId: string): Promise<ActionResult> {
   const ctx = await getAppContext();
   if (!ctx || !isManagerRole(ctx.role)) return { ok: false, error: "You don't have permission to manage availability." };
+  if (ctx.preview) return { ok: false, error: PREVIEW_READ_ONLY };
   const supabase = await createClient();
   const { error } = await supabase.from("employee_time_off").delete().eq("id", id).eq("company_id", ctx.company.id);
   if (error) return { ok: false, error: friendlyError(error) };

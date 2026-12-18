@@ -43,7 +43,10 @@ export interface CompanyData {
  * receives their own tasks) and runs the workload engine on it.
  */
 export const loadCompanyData = cache(async (ctx: AppContext): Promise<CompanyData> =>
-  fetchCompanyData(await createClient(), ctx.company, ctx.engineSettings, { namesOnly: !isManagerRole(ctx.role) }),
+  fetchCompanyData(await createClient(), ctx.company, ctx.engineSettings, {
+    namesOnly: !isManagerRole(ctx.role),
+    asEmployee: ctx.preview ? { employeeId: ctx.preview.employeeId, userId: ctx.preview.userId } : undefined,
+  }),
 );
 
 type AnyClient = SupabaseClient<Database>;
@@ -53,7 +56,15 @@ export async function fetchCompanyData(
   supabase: AnyClient,
   company: { id: string; timezone: string },
   engineSettings: EngineSettings,
-  opts: { namesOnly?: boolean } = {},
+  opts: {
+    namesOnly?: boolean;
+    /**
+     * Employee view: the caller is a manager who can read everything, so trim the
+     * data to exactly what this employee's own login would receive through RLS.
+     * employeeId null = a generic employee with no tasks of their own.
+     */
+    asEmployee?: { employeeId: string | null; userId: string | null };
+  } = {},
 ): Promise<CompanyData> {
   const cid = company.id;
 
@@ -165,6 +176,38 @@ export async function fetchCompanyData(
     note: t.note,
   }));
 
+  const employeeSkillsRaw = new Map<string, Set<string>>();
+  for (const r of empSkills.data ?? []) {
+    if (!employeeSkillsRaw.has(r.employee_id)) employeeSkillsRaw.set(r.employee_id, new Set());
+    employeeSkillsRaw.get(r.employee_id)!.add(r.skill_id);
+  }
+
+  if (opts.asEmployee) {
+    const { employeeId, userId } = opts.asEmployee;
+    // Same rules as the database policies for the employee role.
+    const visible = taskRows.filter((t) => (employeeId && t.assigneeIds.includes(employeeId)) || (userId && t.createdBy === userId));
+    taskRows.splice(0, taskRows.length, ...visible);
+    // Colleagues appear by name and job title only, as from colleague_directory().
+    for (let i = 0; i < employees.length; i++) {
+      const e = employees[i];
+      if (e.id === employeeId) continue;
+      employees[i] = {
+        ...e,
+        jobTitles: e.jobTitle ? [e.jobTitle] : [],
+        departmentId: null,
+        departmentIds: [],
+        weeklyHours: 0,
+        status: "active",
+        email: null,
+        userId: null,
+        createdAt: "",
+      };
+    }
+    const ownTimeOff = timeOffRows.filter((t) => t.employeeId === employeeId);
+    timeOffRows.splice(0, timeOffRows.length, ...ownTimeOff);
+    for (const id of [...employeeSkillsRaw.keys()]) if (id !== employeeId) employeeSkillsRaw.delete(id);
+  }
+
   const today = todayInTimeZone(company.timezone);
   const analysis = analyzeCompany({
     employees,
@@ -176,11 +219,6 @@ export async function fetchCompanyData(
     today,
   });
 
-  const employeeSkills = new Map<string, Set<string>>();
-  for (const r of empSkills.data ?? []) {
-    if (!employeeSkills.has(r.employee_id)) employeeSkills.set(r.employee_id, new Set());
-    employeeSkills.get(r.employee_id)!.add(r.skill_id);
-  }
   const taskSkillMap = new Map<string, string[]>();
   for (const r of taskSkills.data ?? []) {
     taskSkillMap.set(r.task_id, [...(taskSkillMap.get(r.task_id) ?? []), r.skill_id]);
@@ -194,7 +232,7 @@ export async function fetchCompanyData(
     tasks: taskRows,
     timeOff: timeOffRows,
     skills: skills.data ?? [],
-    employeeSkills,
+    employeeSkills: employeeSkillsRaw,
     taskSkills: taskSkillMap,
     analysis,
   };

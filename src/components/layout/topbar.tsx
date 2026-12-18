@@ -5,6 +5,7 @@ import { useAppPathname as usePathname } from "@/components/workspace";
 import { Bell, Check, ChevronDown, LogOut, Menu, Plus, Settings, UserRound, X } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { ThemeToggle } from "./theme-toggle";
+import { ViewAsButton } from "./employee-view";
 import { SidebarContent } from "./sidebar";
 import { CommandSearch } from "./command-search";
 import type { NavSection } from "./nav";
@@ -109,6 +110,7 @@ export function Topbar({ sections, planName, companies, activeCompanyId, user, r
 
         <div className="ml-auto flex items-center gap-1">
           <div className="mr-1" data-tour="search"><CommandSearch sections={sections} /></div>
+          <ViewAsButton />
           <span className="inline-flex" data-tour="theme"><ThemeToggle /></span>
           <Link
             href="/notifications"

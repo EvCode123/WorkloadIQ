@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
-import { ACTIVE_COMPANY_COOKIE, getAppContext, hasFeature, isAdminRole, isManagerRole } from "@/lib/data/context";
+import { ACTIVE_COMPANY_COOKIE, getAppContext, hasFeature, isAdminRole, isManagerRole, PREVIEW_READ_ONLY } from "@/lib/data/context";
 import {
   companySchema,
   departmentSchema,
@@ -29,6 +29,7 @@ function refresh() {
 export async function updateCompany(_: SettingsState, fd: FormData): Promise<SettingsState> {
   const ctx = await getAppContext();
   if (!ctx || ctx.role !== "owner") return { error: "Only the workspace owner can change company details." };
+  if (ctx.preview) return { error: PREVIEW_READ_ONLY };
   const parsed = companySchema.safeParse(formToObject(fd));
   if (!parsed.success) return { fieldErrors: fieldErrors(parsed.error) };
   const v = parsed.data;
@@ -47,6 +48,7 @@ export async function updateCompany(_: SettingsState, fd: FormData): Promise<Set
 export async function updateWorkloadSettings(_: SettingsState, fd: FormData): Promise<SettingsState> {
   const ctx = await getAppContext();
   if (!ctx || !isAdminRole(ctx.role)) return { error: "Only owners and administrators can change workload settings." };
+  if (ctx.preview) return { error: PREVIEW_READ_ONLY };
   const raw = formToObject(fd);
   const custom = hasFeature(ctx, "custom_thresholds");
   if (!custom) {
@@ -82,6 +84,7 @@ export async function updateWorkloadSettings(_: SettingsState, fd: FormData): Pr
 export async function saveDepartment(_: SettingsState, fd: FormData): Promise<SettingsState> {
   const ctx = await getAppContext();
   if (!ctx || !isAdminRole(ctx.role)) return { error: "Only owners and administrators can manage departments." };
+  if (ctx.preview) return { error: PREVIEW_READ_ONLY };
   const parsed = departmentSchema.safeParse(formToObject(fd));
   if (!parsed.success) return { fieldErrors: fieldErrors(parsed.error) };
   const id = fd.get("id");
@@ -98,6 +101,7 @@ export async function saveDepartment(_: SettingsState, fd: FormData): Promise<Se
 export async function deleteDepartment(id: string): Promise<ActionResult> {
   const ctx = await getAppContext();
   if (!ctx || !isAdminRole(ctx.role)) return { ok: false, error: "Only owners and administrators can manage departments." };
+  if (ctx.preview) return { ok: false, error: PREVIEW_READ_ONLY };
   if (!z.uuid().safeParse(id).success) return { ok: false, error: "Invalid department." };
   const supabase = await createClient();
   const { error } = await supabase.from("departments").delete().eq("id", id).eq("company_id", ctx.company.id);
@@ -109,6 +113,7 @@ export async function deleteDepartment(id: string): Promise<ActionResult> {
 export async function addSkill(_: SettingsState, fd: FormData): Promise<SettingsState> {
   const ctx = await getAppContext();
   if (!ctx || !isManagerRole(ctx.role)) return { error: "Only managers can manage skills." };
+  if (ctx.preview) return { error: PREVIEW_READ_ONLY };
   const parsed = skillSchema.safeParse(formToObject(fd));
   if (!parsed.success) return { fieldErrors: fieldErrors(parsed.error) };
   const supabase = await createClient();
@@ -121,6 +126,7 @@ export async function addSkill(_: SettingsState, fd: FormData): Promise<Settings
 export async function deleteSkill(id: string): Promise<ActionResult> {
   const ctx = await getAppContext();
   if (!ctx || !isManagerRole(ctx.role)) return { ok: false, error: "Only managers can manage skills." };
+  if (ctx.preview) return { ok: false, error: PREVIEW_READ_ONLY };
   if (!z.uuid().safeParse(id).success) return { ok: false, error: "Invalid skill." };
   const supabase = await createClient();
   const { error } = await supabase.from("skills").delete().eq("id", id).eq("company_id", ctx.company.id);
@@ -133,6 +139,7 @@ export async function deleteSkill(id: string): Promise<ActionResult> {
 export async function inviteMember(_: SettingsState, fd: FormData): Promise<SettingsState> {
   const ctx = await getAppContext();
   if (!ctx || !isAdminRole(ctx.role)) return { error: "Only owners and administrators can invite people." };
+  if (ctx.preview) return { error: PREVIEW_READ_ONLY };
   if (ctx.company.is_demo) return { error: "Invitations are disabled in demo workspaces. Create your real workspace to invite your team." };
   const parsed = inviteSchema.safeParse(formToObject(fd));
   if (!parsed.success) return { fieldErrors: fieldErrors(parsed.error) };
@@ -188,6 +195,7 @@ export async function inviteMember(_: SettingsState, fd: FormData): Promise<Sett
 export async function revokeInvitation(id: string): Promise<ActionResult> {
   const ctx = await getAppContext();
   if (!ctx || !isAdminRole(ctx.role)) return { ok: false, error: "Only owners and administrators can manage invitations." };
+  if (ctx.preview) return { ok: false, error: PREVIEW_READ_ONLY };
   const supabase = await createClient();
   const { error } = await supabase.from("invitations").delete().eq("id", id).eq("company_id", ctx.company.id);
   if (error) return { ok: false, error: friendlyError(error) };
@@ -198,6 +206,7 @@ export async function revokeInvitation(id: string): Promise<ActionResult> {
 export async function changeMemberRole(membershipId: string, role: string): Promise<ActionResult> {
   const ctx = await getAppContext();
   if (!ctx || !isAdminRole(ctx.role)) return { ok: false, error: "Only owners and administrators can change roles." };
+  if (ctx.preview) return { ok: false, error: PREVIEW_READ_ONLY };
   const r = z.enum(["admin", "manager", "employee"]).safeParse(role);
   if (!r.success || !z.uuid().safeParse(membershipId).success) return { ok: false, error: "Invalid role." };
   if (r.data === "admin" && ctx.role !== "owner") return { ok: false, error: "Only the owner can grant administrator access." };
@@ -219,6 +228,7 @@ export async function changeMemberRole(membershipId: string, role: string): Prom
 export async function removeMember(membershipId: string): Promise<ActionResult> {
   const ctx = await getAppContext();
   if (!ctx || !isAdminRole(ctx.role)) return { ok: false, error: "Only owners and administrators can remove members." };
+  if (ctx.preview) return { ok: false, error: PREVIEW_READ_ONLY };
   const supabase = await createClient();
   const { data: m } = await supabase.from("company_memberships").select("user_id").eq("id", membershipId).eq("company_id", ctx.company.id).maybeSingle();
   if (!m) return { ok: false, error: "Member not found." };
@@ -235,6 +245,7 @@ export async function removeMember(membershipId: string): Promise<ActionResult> 
 export async function setManagerScopes(userId: string, departmentIds: string[]): Promise<ActionResult> {
   const ctx = await getAppContext();
   if (!ctx || !isAdminRole(ctx.role)) return { ok: false, error: "Only owners and administrators can change manager scopes." };
+  if (ctx.preview) return { ok: false, error: PREVIEW_READ_ONLY };
   if (!hasFeature(ctx, "manager_scopes")) return { ok: false, error: "Department-scoped managers are available on the Business plan." };
   const ids = z.array(z.uuid()).max(100).safeParse(departmentIds);
   if (!ids.success || !z.uuid().safeParse(userId).success) return { ok: false, error: "Invalid selection." };
@@ -254,6 +265,7 @@ export async function setManagerScopes(userId: string, departmentIds: string[]):
 export async function leaveWorkspace(): Promise<ActionResult> {
   const ctx = await getAppContext();
   if (!ctx) return { ok: false, error: "Your session has expired." };
+  if (ctx.preview) return { ok: false, error: PREVIEW_READ_ONLY };
   if (ctx.role === "owner") return { ok: false, error: "Owners can't leave their own workspace. Delete it instead, or transfer ownership first." };
   const supabase = await createClient();
   const { error } = await supabase.from("company_memberships").delete().eq("company_id", ctx.company.id).eq("user_id", ctx.user.id);
@@ -266,6 +278,7 @@ export async function leaveWorkspace(): Promise<ActionResult> {
 export async function deleteWorkspace(confirmName: string): Promise<ActionResult> {
   const ctx = await getAppContext();
   if (!ctx || ctx.role !== "owner") return { ok: false, error: "Only the owner can delete this workspace." };
+  if (ctx.preview) return { ok: false, error: PREVIEW_READ_ONLY };
   if (confirmName.trim() !== ctx.company.name) return { ok: false, error: "Type the workspace name exactly to confirm." };
   if (ctx.subscription.stripe_subscription_id && ["active", "trialing", "past_due"].includes(ctx.subscription.status) && !ctx.subscription.cancel_at_period_end) {
     return { ok: false, error: "Cancel the paid subscription in Billing before deleting this workspace." };
@@ -282,6 +295,7 @@ export async function deleteWorkspace(confirmName: string): Promise<ActionResult
 export async function updateProfile(_: SettingsState, fd: FormData): Promise<SettingsState> {
   const ctx = await getAppContext();
   if (!ctx) return { error: "Your session has expired." };
+  if (ctx.preview) return { error: PREVIEW_READ_ONLY };
   const parsed = z.object({ fullName: z.string().trim().min(1, "Enter your name").max(120) }).safeParse(formToObject(fd));
   if (!parsed.success) return { fieldErrors: fieldErrors(parsed.error) };
   const supabase = await createClient();
@@ -294,6 +308,7 @@ export async function updateProfile(_: SettingsState, fd: FormData): Promise<Set
 export async function updateNotificationPrefs(prefs: Record<string, boolean>): Promise<ActionResult> {
   const ctx = await getAppContext();
   if (!ctx) return { ok: false, error: "Your session has expired." };
+  if (ctx.preview) return { ok: false, error: PREVIEW_READ_ONLY };
   const parsed = notificationPrefsSchema.safeParse(prefs);
   if (!parsed.success) return { ok: false, error: "Invalid preferences." };
   const supabase = await createClient();
@@ -307,6 +322,7 @@ export async function updateNotificationPrefs(prefs: Record<string, boolean>): P
 export async function markNotificationsRead(ids: string[] | "all"): Promise<ActionResult> {
   const ctx = await getAppContext();
   if (!ctx) return { ok: false, error: "Your session has expired." };
+  if (ctx.preview) return { ok: false, error: PREVIEW_READ_ONLY };
   const supabase = await createClient();
   let q = supabase.from("notifications").update({ read_at: new Date().toISOString() }).eq("user_id", ctx.user.id).is("read_at", null);
   if (ids !== "all") {

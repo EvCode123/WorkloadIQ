@@ -1,9 +1,10 @@
 "use client";
-import { ArrowRight, CalendarOff, CircleCheckBig, Compass, ListPlus, Search, Shuffle, UserPlus, type LucideIcon } from "lucide-react";
+import { ArrowRight, CalendarOff, CircleCheckBig, Compass, Eye, ListPlus, Search, Shuffle, UserPlus, type LucideIcon } from "lucide-react";
 import { useTour } from "@/components/tour/tour-provider";
 import { Card } from "@/components/ui/card";
 
 const ICONS: Record<string, LucideIcon> = {
+  "view-as-employee": Eye,
   "create-task": ListPlus,
   "add-employee": UserPlus,
   "time-off": CalendarOff,

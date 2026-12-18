@@ -2,7 +2,8 @@
 import { useState, useTransition } from "react";
 import Link from "@/components/workspace";
 import { useAppRouter as useRouter } from "@/components/workspace";
-import { Pencil, Trash2, Send } from "lucide-react";
+import { Eye, Pencil, Trash2, Send } from "lucide-react";
+import { useEmployeeView } from "@/components/layout/employee-view";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { EmployeeFormModal, type EmployeeInitial } from "@/components/forms/employee-form";
@@ -27,9 +28,15 @@ export function EmployeeActions({
   const [pending, start] = useTransition();
   const router = useRouter();
   const { toast } = useToast();
+  const employeeView = useEmployeeView();
 
   return (
     <div className="flex flex-wrap gap-2">
+      {employeeView && (
+        <Button variant="secondary" onClick={() => employeeView.open(initial.id)} title="See what this person sees" data-tour="view-as-this">
+          <Eye className="h-4 w-4" /> View as {initial.fullName.split(/\s/)[0]}
+        </Button>
+      )}
       {canInvite && (
         <Link href={`/settings/members?invite=${encodeURIComponent(initial.email ?? "")}&employee=${initial.id}`} className={buttonClasses("secondary")} data-tour="invite">
           <Send className="h-4 w-4" /> Invite to workspace

@@ -1,4 +1,5 @@
 import { getAppContext, isManagerRole } from "@/lib/data/context";
+import { loadCompanyData } from "@/lib/data/company-data";
 import { createClient } from "@/lib/supabase/server";
 
 export interface SearchResult {
@@ -39,6 +40,12 @@ export async function GET(req: Request) {
       ? supabase.from("employees").select("id, full_name, job_title").eq("company_id", cid).ilike("full_name", pattern).order("full_name").limit(5)
       : Promise.resolve({ data: [] as { id: string; full_name: string; job_title: string | null }[], error: null }),
   ]);
+
+  // Employee view: only the tasks that employee could find themselves.
+  if (ctx.preview && tasks.data) {
+    const visible = new Set((await loadCompanyData(ctx)).tasks.map((t) => t.id));
+    tasks.data = tasks.data.filter((t) => visible.has(t.id));
+  }
 
   const err = tasks.error ?? projects.error ?? people.error;
   if (err) {

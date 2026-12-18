@@ -22,9 +22,12 @@ const LEVELS: UrgencyLevel[] = [5, 4, 3, 2, 1];
 export default async function MyWorkPage({ searchParams }: { searchParams: Promise<{ show?: string }> }) {
   const ctx = await requireContext();
   const show = (await searchParams).show === "done" ? "done" : "todo";
-  const firstName = (ctx.profile?.full_name || ctx.user.email).split(/[\s@]/)[0];
+  const firstName = ctx.preview
+    ? (ctx.preview.name?.split(/\s/)[0] ?? "there")
+    : (ctx.profile?.full_name || ctx.user.email).split(/[\s@]/)[0];
 
-  if (!ctx.employeeId) {
+  // A generic employee view still shows the page, just with nothing assigned.
+  if (!ctx.employeeId && !ctx.preview) {
     return (
       <div>
         <PageHeader title="My work" />
@@ -49,7 +52,7 @@ export default async function MyWorkPage({ searchParams }: { searchParams: Promi
   const today = data.today;
   const workingDays = ctx.engineSettings.workingDays;
   const projects = new Map(data.projects.map((p) => [p.id, { name: p.name, color: p.color }]));
-  const mine = data.tasks.filter((t) => t.assigneeIds.includes(ctx.employeeId!));
+  const mine = ctx.employeeId ? data.tasks.filter((t) => t.assigneeIds.includes(ctx.employeeId!)) : [];
   const open = mine.filter((t) => t.status !== "completed");
   const recentCutoff = addDays(today, -14);
   const doneRecently = mine

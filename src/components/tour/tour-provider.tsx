@@ -233,9 +233,9 @@ function TourOverlay({ run, onNext: next, onBack, onClose }: { run: Running; onN
     </div>
   );
 
-  // In a dialog: put the card inside it (bottom-left), so it stays visible and clickable.
+  // In a dialog: beside it when the screen has room, otherwise inside it (bottom-left).
   if (dialog) {
-    return createPortal(<div className="pointer-events-none absolute bottom-16 left-3 z-[60]">{card}</div>, dialog);
+    return createPortal(<DialogCard dialog={dialog}>{card}</DialogCard>, dialog);
   }
 
   const pad = 6;
@@ -268,5 +268,58 @@ function TourOverlay({ run, onNext: next, onBack, onClose }: { run: Running; onN
       <div className="absolute" style={pos}>{card}</div>
     </div>,
     document.body,
+  );
+}
+
+const CARD_W = 340;
+const GAP = 12;
+
+/**
+ * Places the tour card next to an open dialog so it doesn't cover the dialog's
+ * contents. It is a popover inside the dialog: that puts it in the top layer
+ * (above the dialog and not clipped by it) while staying clickable.
+ */
+function DialogCard({ dialog, children }: { dialog: HTMLDialogElement; children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
+
+  useLayoutEffect(() => {
+    const place = () => {
+      const r = dialog.getBoundingClientRect();
+      const vw = window.innerWidth;
+      const top = Math.max(GAP, Math.min(r.top, window.innerHeight - 320));
+      if (r.left >= CARD_W + GAP * 2) setPos({ left: r.left - CARD_W - GAP, top });
+      else if (vw - r.right >= CARD_W + GAP * 2) setPos({ left: r.right + GAP, top });
+      else setPos(null);
+    };
+    place();
+    window.addEventListener("resize", place);
+    // The dialog animates in; measure again once it has settled.
+    const t = setTimeout(place, 250);
+    return () => {
+      window.removeEventListener("resize", place);
+      clearTimeout(t);
+    };
+  }, [dialog]);
+
+  useLayoutEffect(() => {
+    const node = ref.current;
+    if (!node || !pos || typeof node.showPopover !== "function") return;
+    if (!node.matches(":popover-open")) node.showPopover();
+    return () => {
+      if (node.matches(":popover-open")) node.hidePopover();
+    };
+  }, [pos]);
+
+  if (!pos) return <div className="pointer-events-none absolute bottom-16 left-3 z-[60]">{children}</div>;
+  return (
+    <div
+      ref={ref}
+      popover="manual"
+      className="pointer-events-none m-0 overflow-visible border-0 bg-transparent p-0"
+      style={{ position: "fixed", inset: "auto", left: pos.left, top: pos.top }}
+    >
+      {children}
+    </div>
   );
 }

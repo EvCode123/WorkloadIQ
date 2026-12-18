@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
-import { getAppContext, isAdminRole, isManagerRole } from "@/lib/data/context";
+import { getAppContext, isAdminRole, isManagerRole, PREVIEW_READ_ONLY } from "@/lib/data/context";
 import { fieldErrors, formToObject, projectSchema } from "@/lib/validation";
 import { friendlyError, type ActionResult } from "@/lib/utils";
 
@@ -11,6 +11,7 @@ export type ProjectFormState = { ok?: boolean; error?: string; fieldErrors?: Rec
 export async function saveProject(_: ProjectFormState, formData: FormData): Promise<ProjectFormState> {
   const ctx = await getAppContext();
   if (!ctx) return { error: "Your session has expired. Please sign in again." };
+  if (ctx.preview) return { error: PREVIEW_READ_ONLY };
   if (!isManagerRole(ctx.role)) return { error: "Only managers can create or edit projects." };
 
   const rawId = formData.get("id");
@@ -47,6 +48,7 @@ export async function saveProject(_: ProjectFormState, formData: FormData): Prom
 export async function deleteProject(projectId: string): Promise<ActionResult> {
   const ctx = await getAppContext();
   if (!ctx || !isAdminRole(ctx.role)) return { ok: false, error: "Only owners and administrators can delete projects." };
+  if (ctx.preview) return { ok: false, error: PREVIEW_READ_ONLY };
   if (!z.uuid().safeParse(projectId).success) return { ok: false, error: "Invalid project." };
   const supabase = await createClient();
   const { error, count } = await supabase
