@@ -19,6 +19,29 @@ async function syncSkills(employeeId: string, companyId: string, skillIds: strin
   }
 }
 
+/**
+ * Make the person's departments exactly: main + others. The database keeps the
+ * main department in the list, and RLS stops scoped managers from touching
+ * departments they don't manage.
+ */
+async function syncDepartments(employeeId: string, companyId: string, mainId: string | null, otherIds: string[]) {
+  const supabase = await createClient();
+  const wanted = [...new Set([mainId, ...otherIds].filter((x): x is string => Boolean(x)))];
+  let del = supabase.from("employee_departments").delete().eq("employee_id", employeeId).eq("company_id", companyId);
+  if (wanted.length) del = del.not("department_id", "in", `(${wanted.join(",")})`);
+  const { error: delError } = await del;
+  if (delError) throw delError;
+  const { data: current } = await supabase.from("employee_departments").select("department_id").eq("employee_id", employeeId);
+  const have = new Set((current ?? []).map((r) => r.department_id));
+  const missing = wanted.filter((id) => !have.has(id));
+  if (missing.length) {
+    const { error } = await supabase
+      .from("employee_departments")
+      .insert(missing.map((department_id) => ({ employee_id: employeeId, department_id, company_id: companyId })));
+    if (error) throw error;
+  }
+}
+
 export async function saveEmployee(_: FormState, formData: FormData): Promise<FormState> {
   const ctx = await getAppContext();
   if (!ctx) return { error: "Your session has expired. Please sign in again." };
@@ -36,7 +59,7 @@ export async function saveEmployee(_: FormState, formData: FormData): Promise<Fo
   const row = {
     full_name: v.fullName,
     email: v.email,
-    job_title: v.jobTitle,
+    job_titles: v.jobTitles,
     department_id: v.departmentId,
     weekly_hours: v.weeklyHours,
     status: v.status,
@@ -55,6 +78,7 @@ export async function saveEmployee(_: FormState, formData: FormData): Promise<Fo
       employeeId = data.id;
     }
     await syncSkills(employeeId, ctx.company.id, v.skillIds);
+    await syncDepartments(employeeId, ctx.company.id, v.departmentId, v.otherDepartmentIds);
     revalidatePath("/employees");
     revalidatePath(`/employees/${employeeId}`);
     revalidatePath("/dashboard");

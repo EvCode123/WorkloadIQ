@@ -17,7 +17,7 @@ import type { Database } from "@/lib/database.types";
 
 export interface CompanyData {
   today: string;
-  employees: (EngineEmployee & { email: string | null; userId: string | null; createdAt: string })[];
+  employees: (EngineEmployee & { departmentIds: string[]; jobTitles: string[]; email: string | null; userId: string | null; createdAt: string })[];
   departments: { id: string; name: string; color: string }[];
   projects: {
     id: string;
@@ -57,7 +57,7 @@ export async function fetchCompanyData(
 ): Promise<CompanyData> {
   const cid = company.id;
 
-  const [emps, depts, projs, tasks, assigns, timeOff, skills, empSkills, taskSkills] = await Promise.all([
+  const [emps, depts, projs, tasks, assigns, timeOff, skills, empSkills, taskSkills, empDepts] = await Promise.all([
     supabase.from("employees").select("*").eq("company_id", cid).order("full_name"),
     supabase.from("departments").select("id, name, color").eq("company_id", cid).order("name"),
     supabase.from("projects").select("*").eq("company_id", cid).order("created_at", { ascending: false }),
@@ -67,6 +67,7 @@ export async function fetchCompanyData(
     supabase.from("skills").select("id, name").eq("company_id", cid).order("name"),
     supabase.from("employee_skills").select("employee_id, skill_id").eq("company_id", cid),
     supabase.from("task_skills").select("task_id, skill_id").eq("company_id", cid),
+    supabase.from("employee_departments").select("employee_id, department_id, created_at").eq("company_id", cid).order("created_at"),
   ]);
 
   // Employees can read only their own employee record (RLS). Colleagues they work
@@ -84,11 +85,17 @@ export async function fetchCompanyData(
     assignees.set(a.task_id, [...(assignees.get(a.task_id) ?? []), a.employee_id]);
   }
 
+  const memberOf = new Map<string, string[]>();
+  for (const m of empDepts.data ?? []) memberOf.set(m.employee_id, [...(memberOf.get(m.employee_id) ?? []), m.department_id]);
+
   const employees = (emps.data ?? []).map((e) => ({
     id: e.id,
     fullName: e.full_name,
     jobTitle: e.job_title,
-    departmentId: e.department_id,
+    jobTitles: e.job_titles?.length ? e.job_titles : e.job_title ? [e.job_title] : [],
+    // Main department first, then any others (falls back if the main one was removed).
+    departmentId: e.department_id ?? memberOf.get(e.id)?.[0] ?? null,
+    departmentIds: [...new Set([e.department_id, ...(memberOf.get(e.id) ?? [])].filter((x): x is string => Boolean(x)))],
     weeklyHours: Number(e.weekly_hours),
     status: e.status,
     email: e.email,
@@ -104,7 +111,9 @@ export async function fetchCompanyData(
         id: d.id,
         fullName: d.full_name,
         jobTitle: d.job_title ?? null,
+        jobTitles: d.job_title ? [d.job_title] : [],
         departmentId: null,
+        departmentIds: [],
         weeklyHours: 0,
         status: "active",
         email: null,

@@ -1,4 +1,4 @@
-import { isOverdue, remainingHours } from "@/lib/workload/engine";
+import { departmentsOf, isOverdue, remainingHours } from "@/lib/workload/engine";
 import type { CompanyData } from "./company-data";
 import type { TeamRow } from "@/components/workload/team-table";
 
@@ -8,8 +8,9 @@ export function buildTeamRows(data: CompanyData): TeamRow[] {
     id: e.id,
     name: e.fullName,
     jobTitle: e.jobTitle,
-    department: e.departmentId ? (deptName.get(e.departmentId) ?? null) : null,
+    department: departmentsOf(e).map((d) => deptName.get(d)).filter(Boolean).join(", ") || null,
     departmentId: e.departmentId,
+    departmentIds: departmentsOf(e),
     activeTasks: e.workload.activeTasks,
     overdueTasks: e.workload.overdueTasks,
     remainingHours: e.workload.remainingHours,

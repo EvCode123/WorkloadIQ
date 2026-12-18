@@ -118,6 +118,38 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"employee_departments": {
+                  Row: {
+                    "company_id": string,"created_at": string,"department_id": string,"employee_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "company_id": string,"created_at"?: string,"department_id": string,"employee_id": string
+                  }
+                  Update: {
+                    "company_id"?: string,"created_at"?: string,"department_id"?: string,"employee_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "employee_departments_company_id_fkey"
+      columns: ["company_id"]
+isOneToOne: false
+      referencedRelation: "companies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "employee_departments_department_id_company_id_fkey"
+      columns: ["department_id","company_id"]
+isOneToOne: false
+      referencedRelation: "departments"
+      referencedColumns: ["id","company_id"]
+    },{
+      foreignKeyName: "employee_departments_employee_id_company_id_fkey"
+      columns: ["employee_id","company_id"]
+isOneToOne: false
+      referencedRelation: "employees"
+      referencedColumns: ["id","company_id"]
+    }
+                  ]
                 },"employee_skills": {
                   Row: {
                     "company_id": string,"employee_id": string,"skill_id": string
@@ -178,14 +210,14 @@ isOneToOne: false
                   ]
                 },"employees": {
                   Row: {
-                    "company_id": string,"created_at": string,"department_id": string | null,"email": string | null,"full_name": string,"id": string,"job_title": string | null,"status": Database["public"]['Enums']["employee_status"],"updated_at": string,"user_id": string | null,"weekly_hours": number
+                    "company_id": string,"created_at": string,"department_id": string | null,"email": string | null,"full_name": string,"id": string,"job_title": string | null,"job_titles": (string)[],"status": Database["public"]['Enums']["employee_status"],"updated_at": string,"user_id": string | null,"weekly_hours": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "company_id": string,"created_at"?: string,"department_id"?: string | null,"email"?: string | null,"full_name": string,"id"?: string,"job_title"?: string | null,"status"?: Database["public"]['Enums']["employee_status"],"updated_at"?: string,"user_id"?: string | null,"weekly_hours"?: number
+                    "company_id": string,"created_at"?: string,"department_id"?: string | null,"email"?: string | null,"full_name": string,"id"?: string,"job_title"?: string | null,"job_titles"?: (string)[],"status"?: Database["public"]['Enums']["employee_status"],"updated_at"?: string,"user_id"?: string | null,"weekly_hours"?: number
                   }
                   Update: {
-                    "company_id"?: string,"created_at"?: string,"department_id"?: string | null,"email"?: string | null,"full_name"?: string,"id"?: string,"job_title"?: string | null,"status"?: Database["public"]['Enums']["employee_status"],"updated_at"?: string,"user_id"?: string | null,"weekly_hours"?: number
+                    "company_id"?: string,"created_at"?: string,"department_id"?: string | null,"email"?: string | null,"full_name"?: string,"id"?: string,"job_title"?: string | null,"job_titles"?: (string)[],"status"?: Database["public"]['Enums']["employee_status"],"updated_at"?: string,"user_id"?: string | null,"weekly_hours"?: number
                   }
                   Relationships: [
                     {
@@ -563,6 +595,9 @@ isOneToOne: false
 "can_manage_department":
 { Args: { "cid": string,"dept": string }; Returns: boolean
                            },
+"can_manage_employee":
+{ Args: { "cid": string,"emp": string }; Returns: boolean
+                           },
 "can_view_task":
 { Args: { "tid": string }; Returns: boolean
                            },
@@ -630,6 +665,9 @@ isOneToOne: false
                            },
 "shares_company_with":
 { Args: { "other": string }; Returns: boolean
+                           },
+"valid_job_titles":
+{ Args: { "p": (string)[] }; Returns: boolean
                            }
           }
           Enums: {

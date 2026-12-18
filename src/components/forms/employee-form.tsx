@@ -1,11 +1,12 @@
 "use client";
-import { useActionState, useEffect } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { saveEmployee } from "@/lib/actions/employees";
 import { Modal } from "@/components/ui/modal";
 import { Field, Input, Select } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { Button } from "@/components/ui/button";
 import { ChipSelect } from "@/components/ui/chip-select";
+import { TagInput } from "@/components/ui/tag-input";
 import { useToast } from "@/components/ui/toast";
 import { formAlert } from "@/lib/utils";
 
@@ -13,8 +14,9 @@ export interface EmployeeInitial {
   id: string;
   fullName: string;
   email: string | null;
-  jobTitle: string | null;
+  jobTitles: string[];
   departmentId: string | null;
+  departmentIds: string[];
   weeklyHours: number;
   status: "active" | "inactive";
   skillIds: string[];
@@ -47,7 +49,7 @@ export function EmployeeFormModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state]);
   const fe = state?.fieldErrors ?? {};
-  const alert = formAlert(state, ["departmentId", "email", "fullName", "jobTitle", "status", "weeklyHours"]);
+  const alert = formAlert(state, ["departmentId", "email", "fullName", "jobTitles", "status", "weeklyHours"]);
 
   return (
     <Modal open={open} onClose={onClose} title={initial ? "Edit employee" : "Add employee"} description={initial ? undefined : seatInfo} size="lg">
@@ -61,17 +63,10 @@ export function EmployeeFormModal({
           <Field label="Email" htmlFor="email" optional error={fe.email} hint="Used to link their login when you invite them.">
             <Input id="email" name="email" type="email" defaultValue={initial?.email ?? ""} />
           </Field>
-          <Field label="Job title" htmlFor="jobTitle" optional error={fe.jobTitle}>
-            <Input id="jobTitle" name="jobTitle" defaultValue={initial?.jobTitle ?? ""} placeholder="e.g. Store Supervisor" />
+          <Field label="Job titles" htmlFor="jobTitles" optional error={fe.jobTitles} hint="Press Enter after each one, e.g. Co-founder, then CFO.">
+            <TagInput id="jobTitles" name="jobTitles" defaultValue={initial?.jobTitles ?? []} placeholder="e.g. Store Supervisor" />
           </Field>
-          <Field label="Department" htmlFor="departmentId" optional error={fe.departmentId}>
-            <Select id="departmentId" name="departmentId" defaultValue={initial?.departmentId ?? ""}>
-              <option value="">No department</option>
-              {departments.map((d) => (
-                <option key={d.id} value={d.id}>{d.name}</option>
-              ))}
-            </Select>
-          </Field>
+          <DepartmentFields departments={departments} initialMain={initial?.departmentId ?? ""} initialIds={initial?.departmentIds ?? []} error={fe.departmentId} />
           <Field
             label="Weekly working hours"
             htmlFor="weeklyHours"
@@ -96,5 +91,49 @@ export function EmployeeFormModal({
         </div>
       </form>
     </Modal>
+  );
+}
+
+/** Main department, plus any other departments the person also works in. */
+function DepartmentFields({
+  departments,
+  initialMain,
+  initialIds,
+  error,
+}: {
+  departments: { id: string; name: string }[];
+  initialMain: string;
+  initialIds: string[];
+  error?: string;
+}) {
+  const [main, setMain] = useState(initialMain);
+  const [others, setOthers] = useState(initialIds.filter((id) => id !== initialMain));
+  const otherOptions = departments.filter((d) => d.id !== main).map((d) => ({ value: d.id, label: d.name }));
+  return (
+    <>
+      <Field label="Main department" htmlFor="departmentId" optional error={error} tip="Shown next to their name. They also count in any other departments you add below.">
+        <Select
+          id="departmentId"
+          name="departmentId"
+          value={main}
+          onChange={(e) => {
+            setMain(e.target.value);
+            setOthers(others.filter((id) => id !== e.target.value));
+          }}
+        >
+          <option value="">No department</option>
+          {departments.map((d) => (
+            <option key={d.id} value={d.id}>{d.name}</option>
+          ))}
+        </Select>
+      </Field>
+      {main && departments.length > 1 && (
+        <div className="sm:col-span-2">
+          <Field label="Also works in" optional tip="Other departments this person belongs to. Their workload counts in each of them.">
+            <ChipSelect name="otherDepartmentIds" options={otherOptions} value={others} onChange={setOthers} />
+          </Field>
+        </div>
+      )}
+    </>
   );
 }

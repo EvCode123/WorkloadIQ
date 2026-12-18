@@ -12,10 +12,14 @@ export default async function DepartmentsPage() {
   const [{ data: departments }, { data: skills }, { data: emps }] = await Promise.all([
     supabase.from("departments").select("id, name, color").eq("company_id", ctx.company.id).order("name"),
     supabase.from("skills").select("id, name").eq("company_id", ctx.company.id).order("name"),
-    supabase.from("employees").select("department_id").eq("company_id", ctx.company.id).eq("status", "active"),
+    supabase.from("employees").select("id, department_id, employee_departments(department_id)").eq("company_id", ctx.company.id).eq("status", "active"),
   ]);
+  // People count in every department they belong to.
   const counts: Record<string, number> = {};
-  for (const e of emps ?? []) if (e.department_id) counts[e.department_id] = (counts[e.department_id] ?? 0) + 1;
+  for (const e of emps ?? []) {
+    const ids = new Set([e.department_id, ...(e.employee_departments ?? []).map((d) => d.department_id)]);
+    for (const id of ids) if (id) counts[id] = (counts[id] ?? 0) + 1;
+  }
   return (
     <div className="grid max-w-5xl gap-5 lg:grid-cols-2">
       <Card>

@@ -78,7 +78,7 @@ Only variables prefixed `NEXT_PUBLIC_` reach the browser. Those are the app URL,
 2. Apply the migrations **in filename order**. Pick one method:
    - **CLI (recommended):** `npx supabase login`, then `npx supabase link --project-ref <ref>`, then `npx supabase db push`.
    - **SQL editor (easiest):** open `supabase/setup.sql`, copy the whole file, paste it into **SQL Editor → New query** and press **Run**. Do this once, on a new, empty project. The file is the migrations below joined together (`npm run db:bundle` regenerates it).
-   - **Updating a project you already set up:** run only the migration files added since, e.g. `supabase/migrations/20261220000006_promo_codes.sql`, the same way. Each is safe to run more than once.
+   - **Updating a project you already set up:** run only the migration files added since, e.g. `supabase/migrations/20261221000007_multiple_titles_departments.sql`, the same way. Each is safe to run more than once.
    - **SQL editor, file by file:** paste and run each file in `supabase/migrations/` one at a time, in this order:
      1. `20261218000001_schema.sql`: tables, indexes, constraints
      2. `20261218000002_security.sql`: Row Level Security policies and role helpers
@@ -209,6 +209,16 @@ Snapshots are also recorded whenever someone opens the dashboard.
 - "Overdue" is derived from the deadline in the company's time zone.
 
 The engine lives in `src/lib/workload/` (`npm test` covers it).
+
+## Job titles and departments
+
+- **Job titles:** a person can have up to 5 (for example "Co-founder" and "CFO"). They are stored in `employees.job_titles`, and `employees.job_title` is kept in step automatically as one line ("Co-founder, CFO") for lists and search.
+- **Departments:** each person has a **main department** (`employees.department_id`, shown first) and can **also work in** others (`employee_departments`, which always includes the main one).
+  - Someone in several departments counts fully in each department's workload. Company totals count them once.
+  - Department filters (workload, capacity, reports) and Smart Distribution's "works in the same department" match any of a person's departments.
+  - A manager limited to certain departments can manage anyone who belongs to at least one of them.
+
+---
 
 ## Employee accounts
 

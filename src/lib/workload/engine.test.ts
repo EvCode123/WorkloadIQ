@@ -188,3 +188,26 @@ test("work is spread around the assignee's time off", () => {
   const w2 = analyzeEmployee(emp("a"), [t], all, TODAY, DEFAULT_SETTINGS);
   assert.equal(w2.week.demandHours, 10);
 });
+
+test("someone in several departments counts in each, but once in company totals", () => {
+  const result = analyzeCompany({
+    employees: [emp("cofounder", 40, { departmentId: "exec", departmentIds: ["exec", "finance"] }), emp("analyst", 40, { departmentId: "finance" })],
+    tasks: [task({ estimatedHours: 20, assigneeIds: ["cofounder"] }), task({ estimatedHours: 10, assigneeIds: ["analyst"] })],
+    timeOff: [],
+    departments: [
+      { id: "exec", name: "Executive", color: "#000000" },
+      { id: "finance", name: "Finance", color: "#111111" },
+    ],
+    projects: [],
+    settings: DEFAULT_SETTINGS,
+    today: TODAY,
+  });
+  const exec = result.departments.find((d) => d.departmentId === "exec")!;
+  const finance = result.departments.find((d) => d.departmentId === "finance")!;
+  assert.equal(exec.employeeCount, 1);
+  assert.equal(finance.employeeCount, 2);
+  assert.equal(finance.demandHours, 30);
+  assert.equal(finance.activeTasks, 2);
+  assert.equal(result.summary.activeEmployees, 2);
+  assert.equal(result.summary.totalDemandHours, 30);
+});

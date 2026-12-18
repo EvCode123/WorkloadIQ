@@ -49,9 +49,24 @@ export interface EngineEmployee {
   id: string;
   fullName: string;
   jobTitle: string | null;
+  /** Main department (used where one department is shown). */
   departmentId: string | null;
+  /** Every department the person belongs to, main included. Defaults to the main one. */
+  departmentIds?: string[];
   weeklyHours: number;
   status: "active" | "inactive";
+}
+
+/** All of a person's departments, main first, without duplicates. */
+export function departmentsOf(e: Pick<EngineEmployee, "departmentId" | "departmentIds">): string[] {
+  const out: string[] = [];
+  for (const id of [e.departmentId, ...(e.departmentIds ?? [])]) if (id && !out.includes(id)) out.push(id);
+  return out;
+}
+
+/** Is this person in the given department (main or additional)? */
+export function inDepartment(e: Pick<EngineEmployee, "departmentId" | "departmentIds">, deptId: string): boolean {
+  return departmentsOf(e).includes(deptId);
 }
 
 export interface EngineTask {
@@ -447,11 +462,15 @@ export function analyzeCompany(input: CompanyInput): CompanyAnalysis {
   }));
   const active = analyzed.filter((e) => e.status === "active");
 
-  // Departments (including "No department")
+  // Departments (including "No department"). Someone in several departments
+  // counts fully in each of them, so each department shows everyone it relies on.
   const deptMap = new Map<string | null, DepartmentWorkload>();
   const deptInfo = new Map(input.departments.map((d) => [d.id, d]));
-  for (const e of active) {
-    const key = e.departmentId && deptInfo.has(e.departmentId) ? e.departmentId : null;
+  const keysOf = (e: EngineEmployee): (string | null)[] => {
+    const ids = departmentsOf(e).filter((id) => deptInfo.has(id));
+    return ids.length ? ids : [null];
+  };
+  for (const e of active) for (const key of keysOf(e)) {
     const info = key ? deptInfo.get(key)! : { name: "No department", color: "#8a94a8" };
     const d =
       deptMap.get(key) ??
@@ -477,10 +496,10 @@ export function analyzeCompany(input: CompanyInput): CompanyAnalysis {
     deptMap.set(key, d);
   }
   // Count tasks per department once (a task shared within a department counts once).
-  const empDept = new Map(active.map((e) => [e.id, e.departmentId && deptInfo.has(e.departmentId) ? e.departmentId : null]));
+  const empDept = new Map(active.map((e) => [e.id, keysOf(e)]));
   for (const t of tasks) {
     if (t.status === "completed") continue;
-    const depts = new Set(t.assigneeIds.filter((id) => empDept.has(id)).map((id) => empDept.get(id)!));
+    const depts = new Set(t.assigneeIds.flatMap((id) => empDept.get(id) ?? []));
     for (const k of depts) {
       const d = deptMap.get(k);
       if (!d) continue;

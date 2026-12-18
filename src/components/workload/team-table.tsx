@@ -16,6 +16,7 @@ export interface TeamRow {
   jobTitle: string | null;
   department: string | null;
   departmentId: string | null;
+  departmentIds: string[];
   activeTasks: number;
   overdueTasks: number;
   remainingHours: number;
@@ -51,7 +52,7 @@ export function TeamWorkloadTable({
     const term = q.trim().toLowerCase();
     return rows
       .filter((r) => (!term || r.name.toLowerCase().includes(term) || (r.jobTitle ?? "").toLowerCase().includes(term)))
-      .filter((r) => !dept || (dept === "none" ? !r.departmentId : r.departmentId === dept))
+      .filter((r) => !dept || (dept === "none" ? r.departmentIds.length === 0 : r.departmentIds.includes(dept)))
       .filter((r) => !status || r.status === status)
       .sort((a, b) => {
         const av = a[sort.key] ?? "";

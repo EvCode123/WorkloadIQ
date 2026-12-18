@@ -4,7 +4,7 @@ import { Activity, Building2, CalendarRange, Gauge, Users } from "lucide-react";
 import { requireManager, hasFeature } from "@/lib/data/context";
 import { loadCompanyData } from "@/lib/data/company-data";
 import { createClient } from "@/lib/supabase/server";
-import { weeklyForecast, workloadStatus, round1 } from "@/lib/workload/engine";
+import { departmentsOf, weeklyForecast, workloadStatus, round1 } from "@/lib/workload/engine";
 import { addDays, formatDate } from "@/lib/workload/dates";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
@@ -232,7 +232,7 @@ export default async function WorkloadPage({ searchParams }: { searchParams: Pro
         </Card>
       )}
 
-      {view === "trends" && <Trends ctxHasHistory={hasFeature(ctx, "workload_history")} companyId={ctx.company.id} today={data.today} forecast={forecast} departments={analysis.departments} employeeDept={new Map(active.map((e) => [e.id, e.departmentId]))} thresholds={t} />}
+      {view === "trends" && <Trends ctxHasHistory={hasFeature(ctx, "workload_history")} companyId={ctx.company.id} today={data.today} forecast={forecast} departments={analysis.departments} employeeDept={new Map(active.map((e) => [e.id, departmentsOf(e)]))} thresholds={t} />}
     </div>
   );
 }
@@ -251,7 +251,7 @@ async function Trends({
   today: string;
   forecast: { label: string; demand: number; capacity: number }[];
   departments: { departmentId: string | null; name: string }[];
-  employeeDept: Map<string, string | null>;
+  employeeDept: Map<string, string[]>;
   thresholds: Parameters<typeof workloadStatus>[1];
 }) {
   let trend: Record<string, string | number | null>[] = [];
@@ -270,8 +270,8 @@ async function Trends({
     const byDate = new Map<string, Map<string, { c: number; d: number }>>();
     for (const r of snaps ?? []) {
       const m = byDate.get(r.snapshot_date) ?? new Map();
-      const dept = employeeDept.get(r.employee_id);
-      for (const key of ["all", ...(dept && depts.some((d) => d.departmentId === dept) ? [dept] : [])]) {
+      const mine = employeeDept.get(r.employee_id) ?? [];
+      for (const key of ["all", ...mine.filter((id) => depts.some((d) => d.departmentId === id))]) {
         const cur = m.get(key) ?? { c: 0, d: 0 };
         cur.c += Number(r.capacity_hours);
         cur.d += Number(r.demand_hours);

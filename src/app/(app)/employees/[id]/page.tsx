@@ -31,7 +31,7 @@ export default async function EmployeePage({ params }: { params: Promise<{ id: s
   const emp = data.analysis.employees.find((e) => e.id === id);
   if (!emp) notFound();
   const row = data.employees.find((e) => e.id === id)!;
-  const dept = data.departments.find((d) => d.id === emp.departmentId);
+  const depts = row.departmentIds.map((d) => data.departments.find((x) => x.id === d)).filter((d): d is (typeof data.departments)[number] => Boolean(d));
   const w = emp.workload;
   const t = ctx.engineSettings;
   const today = data.today;
@@ -62,14 +62,20 @@ export default async function EmployeePage({ params }: { params: Promise<{ id: s
             <Avatar name={emp.fullName} size={76} className="ring-4" />
             <div className="pb-1">
               <h1 className="text-xl font-semibold tracking-tight">{emp.fullName}</h1>
-              <p className="text-sm text-muted">{emp.jobTitle ?? "No job title"}</p>
+              {row.jobTitles.length > 0 ? (
+                <p className="text-sm text-muted">{row.jobTitles.join(" · ")}</p>
+              ) : (
+                <p className="text-sm text-muted">No job title</p>
+              )}
               <div className="mt-2 flex flex-wrap items-center gap-2">
-                {dept && (
-                  <Badge>
-                    <span className="h-2 w-2 rounded-sm" style={{ background: dept.color }} />
-                    {dept.name}
-                  </Badge>
-                )}
+                {depts.map((dept, i) => (
+                  <span key={dept.id} title={i === 0 ? "Main department" : "Also works in"}>
+                    <Badge>
+                      <span className="h-2 w-2 rounded-sm" style={{ background: dept.color }} />
+                      {dept.name}
+                    </Badge>
+                  </span>
+                ))}
                 <Badge tone="neutral"><Clock className="h-3 w-3" /> {formatHours(emp.weeklyHours)}/week</Badge>
                 {row.email && <Badge tone="neutral"><Mail className="h-3 w-3" /> {row.email}</Badge>}
                 {emp.status === "inactive" ? <Badge tone="neutral">Inactive</Badge> : <WorkloadBadge status={w.week.status} />}
@@ -87,8 +93,9 @@ export default async function EmployeePage({ params }: { params: Promise<{ id: s
                 id: emp.id,
                 fullName: emp.fullName,
                 email: row.email,
-                jobTitle: emp.jobTitle,
+                jobTitles: row.jobTitles,
                 departmentId: emp.departmentId,
+                departmentIds: row.departmentIds,
                 weeklyHours: emp.weeklyHours,
                 status: emp.status,
                 skillIds: [...(data.employeeSkills.get(id) ?? [])],

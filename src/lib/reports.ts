@@ -1,7 +1,7 @@
 import "server-only";
 import type { CompanyData } from "@/lib/data/company-data";
 import type { Feature } from "@/lib/plans";
-import { isOverdue, remainingHours, round1, weeklyForecast } from "@/lib/workload/engine";
+import { departmentsOf, inDepartment, isOverdue, remainingHours, round1, weeklyForecast } from "@/lib/workload/engine";
 import { addDays, daysBetween, startOfWeek } from "@/lib/workload/dates";
 
 export const REPORTS = [
@@ -57,7 +57,7 @@ export function parseFilters(sp: Record<string, string | undefined>, today: stri
 export function computeReport(key: ReportKey, data: CompanyData, f: ReportFilters, snapshots: SnapshotLite[], overloadAt: number): ReportResult {
   const deptName = new Map(data.departments.map((d) => [d.id, d.name]));
   const people = data.analysis.employees.filter(
-    (e) => (!f.departmentId || e.departmentId === f.departmentId) && (!f.employeeId || e.id === f.employeeId),
+    (e) => (!f.departmentId || inDepartment(e, f.departmentId)) && (!f.employeeId || e.id === f.employeeId),
   );
   const ids = new Set(people.map((e) => e.id));
   const name = new Map(data.employees.map((e) => [e.id, e.fullName]));
@@ -72,7 +72,7 @@ export function computeReport(key: ReportKey, data: CompanyData, f: ReportFilter
         .filter((e) => e.status === "active")
         .map((e) => ({
           employee: e.fullName,
-          department: e.departmentId ? (deptName.get(e.departmentId) ?? "") : "",
+          department: departmentsOf(e).map((d) => deptName.get(d) ?? "").filter(Boolean).join(", "),
           weekly_hours: e.weeklyHours,
           week_capacity: e.workload.week.capacityHours,
           week_scheduled: e.workload.week.demandHours,

@@ -246,7 +246,6 @@ select pg_temp.check(public.generate_deadline_notifications() >= 1, 'deadline jo
 select pg_temp.check(public.generate_deadline_notifications() >= 1, 'deadline job idempotent');
 select pg_temp.check((select count(*) from public.notifications where type = 'overdue' and company_id = (select v from ids where k='acme')) = 1, 'one overdue notification (deduped)');
 
--- Promo codes -------------------------------------------------------------------
 create or replace function pg_temp.expect_error(stmt text, pattern text, msg text) returns void language plpgsql as $$
 begin
   begin
@@ -257,6 +256,56 @@ begin
   end;
   raise exception 'ASSERTION FAILED: % (no error)', msg;
 end $$;
+-- Several job titles and departments ------------------------------------------
+select pg_temp.as_admin();
+insert into public.departments (company_id, name) select v, n from ids, unnest(array['Finance', 'Ops']) n where k = 'acme';
+insert into ids select 'finance', id from public.departments where name = 'Finance' and company_id = (select v from ids where k='acme');
+insert into ids select 'ops', id from public.departments where name = 'Ops' and company_id = (select v from ids where k='acme');
+insert into ids select 'third', id from public.employees where full_name = 'Third Person' and company_id = (select v from ids where k='acme');
+
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+update public.employees set job_titles = array['Co-founder', 'CFO'] where id = (select v from ids where k='carol_emp');
+select pg_temp.check((select job_title from public.employees where id = (select v from ids where k='carol_emp')) = 'Co-founder, CFO', 'several titles shown as one line');
+update public.employees set job_title = 'Analyst' where id = (select v from ids where k='third');
+select pg_temp.check((select job_titles from public.employees where id = (select v from ids where k='third')) = array['Analyst'], 'single title still works');
+select pg_temp.expect_error(format('update public.employees set job_titles = array[%L,%L,%L,%L,%L,%L] where id = %L', 'a','b','c','d','e','f', (select v from ids where k='third')), '%employees_job_titles_check%', 'at most 5 titles');
+
+insert into public.employee_departments (company_id, employee_id, department_id)
+  select (select v from ids where k='acme'), (select v from ids where k='carol_emp'), (select v from ids where k='finance');
+select pg_temp.check((select count(*) from public.employee_departments where employee_id = (select v from ids where k='carol_emp')) = 2, 'carol in Marketing (main) and Finance');
+update public.employees set department_id = (select v from ids where k='ops') where id = (select v from ids where k='third');
+select pg_temp.check(exists (select 1 from public.employee_departments where employee_id = (select v from ids where k='third') and department_id = (select v from ids where k='ops')), 'main department is always a membership');
+
+-- Removing the main department promotes another one
+delete from public.employee_departments where employee_id = (select v from ids where k='carol_emp') and department_id = (select v from ids where k='dept');
+select pg_temp.check((select department_id from public.employees where id = (select v from ids where k='carol_emp')) = (select v from ids where k='finance'), 'another department becomes main');
+
+-- Carol becomes a manager scoped to Finance
+select pg_temp.as_admin();
+update public.company_memberships set role = 'manager' where user_id = '00000000-0000-0000-0000-00000000000c';
+insert into public.manager_scopes (company_id, user_id, department_id)
+  select v, '00000000-0000-0000-0000-00000000000c', (select v from ids where k='finance') from ids where k = 'acme';
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+update public.employees set weekly_hours = 21 where id = (select v from ids where k='third');
+select pg_temp.check((select weekly_hours from public.employees where id = (select v from ids where k='third')) <> 21, 'scoped manager cannot edit someone outside their departments');
+select pg_temp.expect_error(format('insert into public.employee_departments (company_id, employee_id, department_id) values (%L, %L, %L)', (select v from ids where k='acme'), (select v from ids where k='third'), (select v from ids where k='finance')), '%row-level security%', 'scoped manager cannot add an outsider to their department');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+insert into public.employee_departments (company_id, employee_id, department_id)
+  select (select v from ids where k='acme'), (select v from ids where k='third'), (select v from ids where k='finance');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+update public.employees set weekly_hours = 21 where id = (select v from ids where k='third');
+select pg_temp.check((select weekly_hours from public.employees where id = (select v from ids where k='third')) = 21, 'scoped manager can edit someone whose second department they manage');
+insert into public.employee_time_off (company_id, employee_id, start_date, end_date)
+  select (select v from ids where k='acme'), (select v from ids where k='third'), current_date + 30, current_date + 31;
+select pg_temp.check((select count(*) from public.employee_time_off where employee_id = (select v from ids where k='third')) = 1, 'scoped manager adds time off via second department');
+select pg_temp.as_admin();
+delete from public.manager_scopes where user_id = '00000000-0000-0000-0000-00000000000c';
+update public.company_memberships set role = 'employee' where user_id = '00000000-0000-0000-0000-00000000000c';
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+select pg_temp.check((select count(*) from public.employee_departments) = 1, 'employee sees only own departments');
+select pg_temp.as_admin();
+
+-- Promo codes -------------------------------------------------------------------
 grant all on ids to authenticated;
 
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');

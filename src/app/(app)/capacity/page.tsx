@@ -3,7 +3,7 @@ import Link from "@/components/workspace";
 import { CalendarRange, Plane } from "lucide-react";
 import { requireManager } from "@/lib/data/context";
 import { loadCompanyData } from "@/lib/data/company-data";
-import { weeklyForecast, workloadStatus, timeOffDaySet, round1, type WorkloadStatus } from "@/lib/workload/engine";
+import { inDepartment, weeklyForecast, workloadStatus, timeOffDaySet, round1, type WorkloadStatus } from "@/lib/workload/engine";
 import { addDays, formatDate, isoWeekday, startOfWeek, toDay } from "@/lib/workload/dates";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card } from "@/components/ui/card";
@@ -33,7 +33,7 @@ export default async function CapacityPage({ searchParams }: { searchParams: Pro
   const workingDays = new Set(t.workingDays);
   const deptFilter = data.departments.some((d) => d.id === sp.dept) ? sp.dept! : null;
   const people = data.analysis.employees
-    .filter((e) => e.status === "active" && (!deptFilter || e.departmentId === deptFilter))
+    .filter((e) => e.status === "active" && (!deptFilter || inDepartment(e, deptFilter)))
     .sort((a, b) => a.fullName.localeCompare(b.fullName));
 
   const href = (o: { weeks?: number; dept?: string | null }) => {

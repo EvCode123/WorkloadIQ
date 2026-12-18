@@ -17,6 +17,7 @@ import {
   type EngineTimeOff,
   type Priority,
   type WorkloadStatus,
+  inDepartment,
 } from "./engine";
 
 export interface TaskRequest {
@@ -163,7 +164,7 @@ export function recommendAssignees(
     }
 
     // 4. Department (0–15)
-    if (req.departmentId && e.departmentId === req.departmentId) {
+    if (req.departmentId && inDepartment(e, req.departmentId)) {
       score += 15;
       reasons.push(`Works in ${ctx.departmentNames.get(req.departmentId) ?? "the same department"}`);
     }

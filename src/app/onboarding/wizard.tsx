@@ -137,7 +137,7 @@ export function OnboardingWizard({ defaultName, hasDemo, isAdditional, next }: {
               </span>
             </label>
             <div className="grid gap-5 sm:grid-cols-2">
-              <Field label="Your job title" htmlFor="jobTitle" optional error={fe.jobTitle}>
+              <Field label="Your job title" htmlFor="jobTitle" optional error={fe.jobTitle} hint="You can add more titles later from your employee profile.">
                 <Input id="jobTitle" name="jobTitle" placeholder="Operations Manager" />
               </Field>
               <Field label="Your weekly working hours" htmlFor="weeklyHours" error={fe.weeklyHours}>

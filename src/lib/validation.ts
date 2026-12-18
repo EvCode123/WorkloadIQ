@@ -65,8 +65,17 @@ export const employeeSchema = z.object({
     .union([emailSchema, z.literal("")])
     .optional()
     .transform((v) => (v ? v : null)),
-  jobTitle: optionalText(120),
+  jobTitles: z
+    .array(z.string().trim().max(80, "Each title must be 80 characters or fewer"))
+    .default([])
+    .transform((list) => {
+      const out: string[] = [];
+      for (const t of list) if (t && !out.some((x) => x.toLowerCase() === t.toLowerCase())) out.push(t);
+      return out;
+    })
+    .pipe(z.array(z.string()).max(5, "Add up to 5 job titles")),
   departmentId: optionalUuid,
+  otherDepartmentIds: z.array(z.uuid()).max(20).default([]),
   weeklyHours: z.coerce.number({ message: "Enter weekly hours" }).min(0, "Can't be negative").max(168, "Max 168 hours"),
   status: z.enum(["active", "inactive"]).default("active"),
   skillIds: z.array(z.uuid()).max(50).default([]),

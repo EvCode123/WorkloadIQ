@@ -2,7 +2,7 @@ import "server-only";
 import type { CompanyData } from "@/lib/data/company-data";
 import type { AppContext } from "@/lib/data/context";
 import { detectBottlenecks, type SnapshotRow } from "@/lib/workload/bottlenecks";
-import { isOverdue, remainingHours } from "@/lib/workload/engine";
+import { departmentsOf, isOverdue, remainingHours } from "@/lib/workload/engine";
 
 /**
  * The data the assistant is allowed to see: aggregated workload figures and
@@ -47,6 +47,7 @@ export function buildAiContext(ctx: AppContext, data: CompanyData, snapshots: Sn
       name: e.fullName,
       jobTitle: e.jobTitle,
       department: e.departmentId ? deptName.get(e.departmentId) : null,
+      otherDepartments: departmentsOf(e).filter((d) => d !== e.departmentId).map((d) => deptName.get(d)).filter(Boolean),
       employmentStatus: e.status,
       weeklyHours: e.weeklyHours,
       onTimeOffToday: e.workload.onTimeOffToday,
