@@ -1,0 +1,160 @@
+import "server-only";
+import { cache } from "react";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+import type { Database } from "@/lib/database.types";
+import { getPlan, planHasFeature, type Feature, type Plan } from "@/lib/plans";
+import { DEFAULT_SETTINGS, type EngineSettings } from "@/lib/workload/engine";
+
+export const ACTIVE_COMPANY_COOKIE = "wiq_company";
+
+export type Role = Database["public"]["Enums"]["member_role"];
+type Tables = Database["public"]["Tables"];
+export type CompanyRow = Tables["companies"]["Row"];
+export type SettingsRow = Tables["company_settings"]["Row"];
+export type SubscriptionRow = Tables["subscriptions"]["Row"];
+export type ProfileRow = Tables["profiles"]["Row"];
+
+export interface Membership {
+  companyId: string;
+  companyName: string;
+  role: Role;
+  isDemo: boolean;
+}
+
+export interface AppContext {
+  user: { id: string; email: string };
+  profile: ProfileRow | null;
+  memberships: Membership[];
+  company: CompanyRow;
+  role: Role;
+  settings: SettingsRow;
+  engineSettings: EngineSettings;
+  subscription: SubscriptionRow;
+  plan: Plan;
+  /** The signed-in user's own employee record in this company, if any. */
+  employeeId: string | null;
+}
+
+export const isAdminRole = (r: Role) => r === "owner" || r === "admin";
+export const isManagerRole = (r: Role) => r === "owner" || r === "admin" || r === "manager";
+
+/** The verified signed-in user (validated with the Supabase Auth server). */
+export const getUser = cache(async () => {
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.getUser();
+  if (error || !data.user) return null;
+  return data.user;
+});
+
+export const getMemberships = cache(async (): Promise<Membership[]> => {
+  const user = await getUser();
+  if (!user) return [];
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("company_memberships")
+    .select("company_id, role, companies(name, is_demo)")
+    .eq("user_id", user.id)
+    .order("created_at", { ascending: true });
+  return (data ?? [])
+    .filter((m) => m.companies)
+    .map((m) => ({
+      companyId: m.company_id,
+      role: m.role,
+      companyName: m.companies!.name,
+      isDemo: m.companies!.is_demo,
+    }));
+});
+
+/**
+ * Loads everything a page needs about who is signed in and which workspace is
+ * active. Returns null when signed out or when the user has no workspace yet.
+ */
+export const getAppContext = cache(async (): Promise<AppContext | null> => {
+  const user = await getUser();
+  if (!user) return null;
+  const memberships = await getMemberships();
+  if (memberships.length === 0) return null;
+
+  const cookieStore = await cookies();
+  const preferred = cookieStore.get(ACTIVE_COMPANY_COOKIE)?.value;
+  const active = memberships.find((m) => m.companyId === preferred) ?? memberships.find((m) => !m.isDemo) ?? memberships[0];
+
+  const supabase = await createClient();
+  const [companyRes, settingsRes, subRes, profileRes, empRes] = await Promise.all([
+    supabase.from("companies").select("*").eq("id", active.companyId).single(),
+    supabase.from("company_settings").select("*").eq("company_id", active.companyId).single(),
+    supabase.from("subscriptions").select("*").eq("company_id", active.companyId).single(),
+    supabase.from("profiles").select("*").eq("id", user.id).maybeSingle(),
+    supabase.from("employees").select("id").eq("company_id", active.companyId).eq("user_id", user.id).maybeSingle(),
+  ]);
+  if (!companyRes.data || !settingsRes.data) return null;
+
+  const settings = settingsRes.data;
+  const subscription: SubscriptionRow = subRes.data ?? {
+    company_id: active.companyId,
+    plan: "free",
+    status: "active",
+    seat_limit: 3,
+    project_limit: 2,
+    stripe_customer_id: null,
+    stripe_subscription_id: null,
+    stripe_price_id: null,
+    current_period_end: null,
+    cancel_at_period_end: false,
+    updated_at: new Date().toISOString(),
+  };
+  const effectivePlan = planHasFeature(subscription.plan, subscription.status, "projects") ? getPlan(subscription.plan) : getPlan("free");
+
+  return {
+    user: { id: user.id, email: user.email ?? "" },
+    profile: profileRes.data,
+    memberships,
+    company: companyRes.data,
+    role: active.role,
+    settings,
+    engineSettings: engineSettingsFrom(settings),
+    subscription,
+    plan: effectivePlan,
+    employeeId: empRes.data?.id ?? null,
+  };
+});
+
+/** For pages: redirect to login/onboarding when there's no usable context. */
+export async function requireContext(): Promise<AppContext> {
+  const user = await getUser();
+  if (!user) redirect("/login");
+  const ctx = await getAppContext();
+  if (!ctx) redirect("/onboarding");
+  return ctx;
+}
+
+/** For pages restricted to managers and above. */
+export async function requireManager(): Promise<AppContext> {
+  const ctx = await requireContext();
+  if (!isManagerRole(ctx.role)) redirect("/dashboard?denied=1");
+  return ctx;
+}
+
+export async function requireAdmin(): Promise<AppContext> {
+  const ctx = await requireContext();
+  if (!isAdminRole(ctx.role)) redirect("/dashboard?denied=1");
+  return ctx;
+}
+
+export function hasFeature(ctx: AppContext, feature: Feature): boolean {
+  return planHasFeature(ctx.subscription.plan, ctx.subscription.status, feature);
+}
+
+export function engineSettingsFrom(settings: SettingsRow): EngineSettings {
+  return {
+    ...DEFAULT_SETTINGS,
+    thresholdHealthy: settings.threshold_healthy,
+    thresholdHigh: settings.threshold_high,
+    thresholdOverloaded: settings.threshold_overloaded,
+    workingDays: settings.working_days,
+    noDeadlineHorizonDays: settings.no_deadline_horizon_days,
+    maxConcurrentTasks: settings.max_concurrent_tasks,
+  };
+}

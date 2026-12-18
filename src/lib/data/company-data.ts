@@ -1,0 +1,213 @@
+import "server-only";
+import { cache } from "react";
+import { createClient } from "@/lib/supabase/server";
+import type { AppContext } from "@/lib/data/context";
+import { todayInTimeZone } from "@/lib/workload/dates";
+import {
+  analyzeCompany,
+  type CompanyAnalysis,
+  type EngineEmployee,
+  type EngineTask,
+  type EngineTimeOff,
+  type EngineSettings,
+} from "@/lib/workload/engine";
+import type { DistributionContext } from "@/lib/workload/distribution";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/lib/database.types";
+
+export interface CompanyData {
+  today: string;
+  employees: (EngineEmployee & { email: string | null; userId: string | null; createdAt: string })[];
+  departments: { id: string; name: string; color: string }[];
+  projects: {
+    id: string;
+    name: string;
+    description: string | null;
+    color: string;
+    status: string;
+    startDate: string | null;
+    dueDate: string | null;
+    departmentId: string | null;
+    createdAt: string;
+  }[];
+  tasks: (EngineTask & { description: string | null; createdBy: string | null; waitingReason: string | null })[];
+  timeOff: (EngineTimeOff & { id: string; note: string | null })[];
+  skills: { id: string; name: string }[];
+  employeeSkills: Map<string, Set<string>>;
+  taskSkills: Map<string, string[]>;
+  analysis: CompanyAnalysis;
+}
+
+/**
+ * Loads a company's workload data (through RLS — so an employee-role user only
+ * receives their own tasks) and runs the workload engine on it.
+ */
+export const loadCompanyData = cache(async (ctx: AppContext): Promise<CompanyData> =>
+  fetchCompanyData(await createClient(), ctx.company, ctx.engineSettings),
+);
+
+type AnyClient = SupabaseClient<Database>;
+
+/** Shared loader. Pages pass the user's RLS client; the daily job passes the service-role client. */
+export async function fetchCompanyData(
+  supabase: AnyClient,
+  company: { id: string; timezone: string },
+  engineSettings: EngineSettings,
+): Promise<CompanyData> {
+  const cid = company.id;
+
+  const [emps, depts, projs, tasks, assigns, timeOff, skills, empSkills, taskSkills] = await Promise.all([
+    supabase.from("employees").select("*").eq("company_id", cid).order("full_name"),
+    supabase.from("departments").select("id, name, color").eq("company_id", cid).order("name"),
+    supabase.from("projects").select("*").eq("company_id", cid).order("created_at", { ascending: false }),
+    supabase.from("tasks").select("*").eq("company_id", cid).order("created_at", { ascending: false }).limit(5000),
+    supabase.from("task_assignments").select("task_id, employee_id").eq("company_id", cid),
+    supabase.from("employee_time_off").select("*").eq("company_id", cid),
+    supabase.from("skills").select("id, name").eq("company_id", cid).order("name"),
+    supabase.from("employee_skills").select("employee_id, skill_id").eq("company_id", cid),
+    supabase.from("task_skills").select("task_id, skill_id").eq("company_id", cid),
+  ]);
+
+  const firstError = [emps, depts, projs, tasks, assigns].find((r) => r.error)?.error;
+  if (firstError) {
+    console.error("loadCompanyData failed", firstError);
+    throw new Error("Could not load company data.");
+  }
+
+  const assignees = new Map<string, string[]>();
+  for (const a of assigns.data ?? []) {
+    assignees.set(a.task_id, [...(assignees.get(a.task_id) ?? []), a.employee_id]);
+  }
+
+  const employees = (emps.data ?? []).map((e) => ({
+    id: e.id,
+    fullName: e.full_name,
+    jobTitle: e.job_title,
+    departmentId: e.department_id,
+    weeklyHours: Number(e.weekly_hours),
+    status: e.status,
+    email: e.email,
+    userId: e.user_id,
+    createdAt: e.created_at,
+  }));
+
+  const taskRows = (tasks.data ?? []).map((t) => ({
+    id: t.id,
+    title: t.title,
+    description: t.description,
+    status: t.status,
+    priority: t.priority,
+    estimatedHours: Number(t.estimated_hours),
+    actualHours: t.actual_hours === null ? null : Number(t.actual_hours),
+    progress: t.progress,
+    startDate: t.start_date,
+    dueDate: t.due_date,
+    projectId: t.project_id,
+    assigneeIds: assignees.get(t.id) ?? [],
+    completedAt: t.completed_at,
+    createdAt: t.created_at,
+    updatedAt: t.updated_at,
+    waitingOnEmployeeId: t.waiting_on_employee_id,
+    waitingReason: t.waiting_reason,
+    createdBy: t.created_by,
+  }));
+
+  const projects = (projs.data ?? []).map((p) => ({
+    id: p.id,
+    name: p.name,
+    description: p.description,
+    color: p.color,
+    status: p.status,
+    startDate: p.start_date,
+    dueDate: p.due_date,
+    departmentId: p.department_id,
+    createdAt: p.created_at,
+  }));
+
+  const timeOffRows = (timeOff.data ?? []).map((t) => ({
+    id: t.id,
+    employeeId: t.employee_id,
+    startDate: t.start_date,
+    endDate: t.end_date,
+    note: t.note,
+  }));
+
+  const today = todayInTimeZone(company.timezone);
+  const analysis = analyzeCompany({
+    employees,
+    tasks: taskRows,
+    timeOff: timeOffRows,
+    departments: depts.data ?? [],
+    projects,
+    settings: engineSettings,
+    today,
+  });
+
+  const employeeSkills = new Map<string, Set<string>>();
+  for (const r of empSkills.data ?? []) {
+    if (!employeeSkills.has(r.employee_id)) employeeSkills.set(r.employee_id, new Set());
+    employeeSkills.get(r.employee_id)!.add(r.skill_id);
+  }
+  const taskSkillMap = new Map<string, string[]>();
+  for (const r of taskSkills.data ?? []) {
+    taskSkillMap.set(r.task_id, [...(taskSkillMap.get(r.task_id) ?? []), r.skill_id]);
+  }
+
+  return {
+    today,
+    employees,
+    departments: depts.data ?? [],
+    projects,
+    tasks: taskRows,
+    timeOff: timeOffRows,
+    skills: skills.data ?? [],
+    employeeSkills,
+    taskSkills: taskSkillMap,
+    analysis,
+  };
+}
+
+export function distributionContext(data: CompanyData): DistributionContext {
+  return {
+    analysis: data.analysis,
+    tasks: data.tasks,
+    timeOff: data.timeOff,
+    employeeSkills: data.employeeSkills,
+    skillNames: new Map(data.skills.map((s) => [s.id, s.name])),
+    departmentNames: new Map(data.departments.map((d) => [d.id, d.name])),
+  };
+}
+
+/** Department a task "belongs to": its project's department, if any. */
+export function taskDepartmentMap(data: CompanyData): Map<string, string | null> {
+  const projectDept = new Map(data.projects.map((p) => [p.id, p.departmentId]));
+  return new Map(data.tasks.map((t) => [t.id, t.projectId ? (projectDept.get(t.projectId) ?? null) : null]));
+}
+
+/**
+ * Records today's workload for each active employee (one row per employee per
+ * day, updated in place). Builds the history used by trends and reports.
+ */
+/**
+ * Upserts today's per-employee snapshot. Pass a client created *before*
+ * scheduling with after() — request cookies can't be read inside after()
+ * during a page render.
+ */
+export async function recordWorkloadSnapshots(companyId: string, data: CompanyData, supabase: AnyClient) {
+  const rows = data.analysis.employees
+    .filter((e) => e.status === "active")
+    .map((e) => ({
+      company_id: companyId,
+      employee_id: e.id,
+      snapshot_date: data.today,
+      capacity_hours: e.workload.week.capacityHours,
+      demand_hours: e.workload.week.demandHours,
+      remaining_hours: e.workload.remainingHours,
+      workload_pct: Math.min(e.workload.week.workloadPct, 999),
+      active_tasks: e.workload.activeTasks,
+      overdue_tasks: e.workload.overdueTasks,
+    }));
+  if (rows.length === 0) return;
+  const { error } = await supabase.from("workload_snapshots").upsert(rows, { onConflict: "employee_id,snapshot_date" });
+  if (error) console.error("snapshot upsert failed", error.message);
+}

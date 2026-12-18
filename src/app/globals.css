@@ -1,0 +1,203 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ---------------------------------------------------------------------------
+   WorkloadIQ design tokens. Components use semantic roles (bg-surface,
+   text-muted, …) so light/dark swap in one place.
+   --------------------------------------------------------------------------- */
+:root {
+  color-scheme: light;
+  --bg: #f5f7fb;
+  --surface: #ffffff;
+  --surface-2: #f8fafc;
+  --surface-3: #eef2f8;
+  --border: #e3e8f0;
+  --border-strong: #cfd7e3;
+  --fg: #0d1733;
+  --muted: #55617a;
+  --subtle: #8a94a8;
+  --primary: #4f46e5;
+  --primary-hover: #4338ca;
+  --primary-soft: #eef0ff;
+  --primary-fg: #ffffff;
+  --accent: #7c5cff;
+  --navy: #0b1533;
+  --navy-2: #13204a;
+  --ring: rgba(79, 70, 229, 0.35);
+  --shadow-color: 220 40% 20%;
+
+  /* Workload status (fixed; always shown with a text label) */
+  --status-low: #0aac23;
+  --status-healthy: #257de0;
+  --status-high: #f18a59;
+  --status-over: #dc3c3d;
+  --status-low-soft: #e7f7ea;
+  --status-healthy-soft: #e8f1fc;
+  --status-high-soft: #fdf0e9;
+  --status-over-soft: #fcebeb;
+  --status-low-ink: #0a7a1c;
+  --status-healthy-ink: #1b64be;
+  --status-high-ink: #b4501d;
+  --status-over-ink: #b42526;
+
+  /* Categorical chart slots (fixed order, validated) */
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --series-3: #00b894;
+  --series-4: #f2a600;
+  --series-5: #ee7fac;
+  --series-6: #008a17;
+  --series-7: #6a4ce2;
+  --series-8: #ec4647;
+  --grid: #e8ecf2;
+}
+
+.dark {
+  color-scheme: dark;
+  --bg: #080d1f;
+  --surface: #0f1630;
+  --surface-2: #131b38;
+  --surface-3: #1a2447;
+  --border: #222d52;
+  --border-strong: #2f3b66;
+  --fg: #e8ecf6;
+  --muted: #a3adc6;
+  --subtle: #6f7a96;
+  --primary: #7b73ff;
+  --primary-hover: #8f88ff;
+  --primary-soft: #1f2356;
+  --primary-fg: #ffffff;
+  --accent: #9b85ff;
+  --navy: #060a18;
+  --navy-2: #0e1532;
+  --ring: rgba(123, 115, 255, 0.45);
+  --shadow-color: 230 60% 2%;
+
+  --status-low: #0aac23;
+  --status-healthy: #338ced;
+  --status-high: #f18a59;
+  --status-over: #eb6263;
+  --status-low-soft: rgba(10, 172, 35, 0.14);
+  --status-healthy-soft: rgba(51, 140, 237, 0.16);
+  --status-high-soft: rgba(241, 138, 89, 0.16);
+  --status-over-soft: rgba(235, 98, 99, 0.16);
+  --status-low-ink: #4ad66a;
+  --status-healthy-ink: #7ab6f5;
+  --status-high-ink: #f6a982;
+  --status-over-ink: #f29091;
+
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --series-3: #00a888;
+  --series-4: #d28e05;
+  --series-5: #e24d8b;
+  --series-6: #0aac23;
+  --series-7: #9887ef;
+  --series-8: #eb6263;
+  --grid: #1f2a4d;
+}
+
+@theme inline {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-subtle: var(--subtle);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-fg: var(--primary-fg);
+  --color-accent: var(--accent);
+  --color-navy: var(--navy);
+  --color-navy-2: var(--navy-2);
+
+  --color-st-low: var(--status-low);
+  --color-st-healthy: var(--status-healthy);
+  --color-st-high: var(--status-high);
+  --color-st-over: var(--status-over);
+  --color-st-low-soft: var(--status-low-soft);
+  --color-st-healthy-soft: var(--status-healthy-soft);
+  --color-st-high-soft: var(--status-high-soft);
+  --color-st-over-soft: var(--status-over-soft);
+  --color-st-low-ink: var(--status-low-ink);
+  --color-st-healthy-ink: var(--status-healthy-ink);
+  --color-st-high-ink: var(--status-high-ink);
+  --color-st-over-ink: var(--status-over-ink);
+
+  --shadow-card: 0 1px 2px hsl(var(--shadow-color) / 0.05), 0 1px 3px hsl(var(--shadow-color) / 0.06);
+  --shadow-pop: 0 10px 30px -10px hsl(var(--shadow-color) / 0.25), 0 4px 10px -4px hsl(var(--shadow-color) / 0.12);
+
+  --animate-fade-in: fade-in 0.25s ease-out both;
+  --animate-slide-up: slide-up 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-scale-in: scale-in 0.18s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-shimmer: shimmer 1.6s linear infinite;
+
+  @keyframes fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes slide-up {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes scale-in {
+    from { opacity: 0; transform: scale(0.97); }
+    to { opacity: 1; transform: scale(1); }
+  }
+  @keyframes shimmer {
+    from { background-position: -400px 0; }
+    to { background-position: 400px 0; }
+  }
+}
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-feature-settings: "cv11", "ss01";
+  }
+  ::selection {
+    background: var(--primary-soft);
+  }
+  *:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+  input, select, textarea, button {
+    font: inherit;
+  }
+}
+
+@layer components {
+  .skeleton {
+    background: linear-gradient(90deg, var(--surface-3) 0%, var(--surface-2) 50%, var(--surface-3) 100%);
+    background-size: 800px 100%;
+    animation: var(--animate-shimmer);
+    border-radius: 0.5rem;
+  }
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+  .scrollbar-thin {
+    scrollbar-width: thin;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+  }
+}

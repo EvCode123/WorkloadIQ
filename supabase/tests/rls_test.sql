@@ -1,0 +1,254 @@
+-- =============================================================================
+-- WorkloadIQ security tests. Run against a local database:
+--   psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/tests/rls_test.sql
+-- Everything runs in a transaction that is rolled back. Any failed assertion aborts.
+-- =============================================================================
+begin;
+
+-- Test users -------------------------------------------------------------------
+insert into auth.users (id, email, raw_user_meta_data, aud, role) values
+  ('00000000-0000-0000-0000-00000000000a', 'alice@acme.test', '{"full_name":"Alice Owner"}', 'authenticated', 'authenticated'),
+  ('00000000-0000-0000-0000-00000000000b', 'bob@globex.test', '{"full_name":"Bob Other"}', 'authenticated', 'authenticated'),
+  ('00000000-0000-0000-0000-00000000000c', 'carol@acme.test', '{"full_name":"Carol Employee"}', 'authenticated', 'authenticated'),
+  ('00000000-0000-0000-0000-00000000000d', 'dan@acme.test', '{"full_name":"Dan Admin"}', 'authenticated', 'authenticated');
+
+create temp table ids (k text primary key, v uuid) on commit drop;
+grant all on ids to authenticated;
+
+create or replace function pg_temp.as_user(u uuid) returns void language plpgsql as $$
+begin
+  perform set_config('role', 'authenticated', true);
+  perform set_config('request.jwt.claims', json_build_object('sub', u, 'role', 'authenticated')::text, true);
+end $$;
+
+create or replace function pg_temp.as_admin() returns void language plpgsql as $$
+begin
+  perform set_config('role', 'postgres', true);
+  perform set_config('request.jwt.claims', '', true);
+end $$;
+
+create or replace function pg_temp.check(cond boolean, msg text) returns void language plpgsql as $$
+begin
+  if cond is not true then raise exception 'ASSERTION FAILED: %', msg; end if;
+  raise notice 'ok - %', msg;
+end $$;
+
+-- Profiles are created by the auth trigger
+select pg_temp.check((select count(*) from public.profiles where email like '%.test') = 4, 'profiles auto-created');
+
+-- Alice creates Acme --------------------------------------------------------------
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+insert into ids values ('acme', public.create_company('Acme', '11-50', 'Retail', 20, 'America/New_York', true, 'CEO', 40, false));
+select pg_temp.check(public.member_role((select v from ids where k='acme')) = 'owner', 'alice is owner of acme');
+select pg_temp.check((select count(*) from public.employees) = 1, 'owner added as employee');
+select pg_temp.check((select plan from public.subscriptions) = 'free', 'starts on free plan');
+
+insert into public.departments (company_id, name) select v, 'Marketing' from ids where k = 'acme';
+insert into ids select 'dept', id from public.departments where name = 'Marketing';
+insert into public.employees (company_id, full_name, email, department_id, weekly_hours)
+  select (select v from ids where k='acme'), 'Carol Employee', 'carol@acme.test', (select v from ids where k='dept'), 30;
+insert into ids select 'carol_emp', id from public.employees where email = 'carol@acme.test';
+
+insert into public.projects (company_id, name) select v, 'Launch' from ids where k='acme';
+insert into ids select 'proj', id from public.projects where name = 'Launch';
+insert into public.tasks (company_id, project_id, title, estimated_hours, due_date, created_by)
+  select (select v from ids where k='acme'), (select v from ids where k='proj'), 'Write copy', 8, current_date - 3, auth.uid();
+insert into public.tasks (company_id, title, estimated_hours, created_by)
+  select (select v from ids where k='acme'), 'Private manager task', 4, auth.uid();
+insert into ids select 'task1', id from public.tasks where title = 'Write copy';
+insert into ids select 'task2', id from public.tasks where title = 'Private manager task';
+
+-- Seat limit (free = 3 active employees; we have 2) ------------------------------
+insert into public.employees (company_id, full_name) select v, 'Third Person' from ids where k='acme';
+do $$ begin
+  insert into public.employees (company_id, full_name) select v, 'Fourth Person' from ids where k='acme';
+  raise exception 'ASSERTION FAILED: seat limit not enforced';
+exception when others then
+  if sqlerrm like 'ASSERTION%' then raise; end if;
+  raise notice 'ok - seat limit enforced (%)', left(sqlerrm, 40);
+end $$;
+
+-- Project limit (free = 2 non-archived projects; we have 1) ---------------------
+insert into public.projects (company_id, name) select v, 'Second' from ids where k='acme';
+do $$ begin
+  insert into public.projects (company_id, name) select v, 'Third' from ids where k='acme';
+  raise exception 'ASSERTION FAILED: project limit not enforced';
+exception when others then
+  if sqlerrm not like 'PROJECT_LIMIT%' then raise; end if;
+  raise notice 'ok - project limit enforced';
+end $$;
+update public.projects set status = 'archived' where name = 'Second';
+insert into public.projects (company_id, name) select v, 'Third' from ids where k='acme';
+select pg_temp.check((select count(*) from public.projects where name = 'Third') = 1, 'archiving frees a project slot');
+do $$ begin
+  update public.projects set status = 'active' where name = 'Second';
+  raise exception 'ASSERTION FAILED: unarchive bypassed project limit';
+exception when others then
+  if sqlerrm not like 'PROJECT_LIMIT%' then raise; end if;
+  raise notice 'ok - un-archiving respects project limit';
+end $$;
+
+-- Invite Carol and Dan -----------------------------------------------------------
+insert into public.invitations (company_id, email, role, employee_id, token_hash, invited_by)
+  select (select v from ids where k='acme'), 'carol@acme.test', 'employee', (select v from ids where k='carol_emp'),
+         encode(sha256(convert_to('carol-token', 'UTF8')), 'hex'), auth.uid();
+-- Admin invite reuses the "Third Person" seat (so we stay within the limit): link by employee_id
+insert into public.invitations (company_id, email, role, employee_id, token_hash, invited_by)
+  select (select v from ids where k='acme'), 'dan@acme.test', 'admin', (select id from public.employees where full_name='Third Person'),
+         encode(sha256(convert_to('dan-token', 'UTF8')), 'hex'), auth.uid();
+
+-- Bob creates Globex --------------------------------------------------------------
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+insert into ids values ('globex', public.create_company('Globex', '1-10', null, 5, 'UTC', true, null, 40, false));
+
+-- Tenant isolation -----------------------------------------------------------------
+select pg_temp.check((select count(*) from public.companies) = 1, 'bob sees only his company');
+select pg_temp.check((select count(*) from public.employees where company_id = (select v from ids where k='acme')) = 0, 'bob cannot see acme employees');
+select pg_temp.check((select count(*) from public.tasks) = 0, 'bob cannot see acme tasks');
+select pg_temp.check((select count(*) from public.projects) = 0, 'bob cannot see acme projects');
+select pg_temp.check((select count(*) from public.activity_log where company_id = (select v from ids where k='acme')) = 0, 'bob cannot see acme activity');
+select pg_temp.check((select count(*) from public.invitations) = 0, 'bob cannot see acme invitations');
+select pg_temp.check((select count(*) from public.profiles where email = 'alice@acme.test') = 0, 'bob cannot see alice profile');
+
+do $$ begin
+  insert into public.employees (company_id, full_name) select v, 'Spy' from ids where k='acme';
+  raise exception 'ASSERTION FAILED: cross-tenant insert allowed';
+exception when insufficient_privilege then raise notice 'ok - cross-tenant employee insert blocked';
+end $$;
+
+with u as (update public.tasks set title = 'hacked' where id = (select v from ids where k='task1') returning 1)
+select pg_temp.check((select count(*) from u) = 0, 'cross-tenant task update affects 0 rows');
+
+-- Bob cannot move his task into Acme's project (composite FK + RLS)
+insert into public.tasks (company_id, title, created_by) select v, 'Globex task', auth.uid() from ids where k='globex';
+do $$ begin
+  update public.tasks set project_id = (select v from ids where k='proj') where title = 'Globex task';
+  raise exception 'ASSERTION FAILED: cross-tenant project reference allowed';
+exception when foreign_key_violation then raise notice 'ok - cross-tenant project reference blocked';
+end $$;
+
+-- Bob cannot change his company to a paid plan
+do $$ begin
+  update public.subscriptions set plan = 'business', seat_limit = 999;
+  raise exception 'ASSERTION FAILED: subscription writable';
+exception when insufficient_privilege then raise notice 'ok - subscription update denied';
+end $$;
+select pg_temp.check((select plan from public.subscriptions where company_id = (select v from ids where k='globex')) = 'free', 'subscription not client-writable');
+
+-- Carol accepts her invitation ----------------------------------------------------
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+do $$ begin
+  perform public.accept_invitation('dan-token');
+  raise exception 'ASSERTION FAILED: accepted invitation for another email';
+exception when insufficient_privilege then raise notice 'ok - invitation email mismatch rejected';
+end $$;
+select pg_temp.check(public.accept_invitation('carol-token') = (select v from ids where k='acme'), 'carol accepted invitation');
+select pg_temp.check((select user_id from public.employees where id = (select v from ids where k='carol_emp')) = auth.uid(), 'carol linked to her employee record');
+
+-- Before assignment Carol sees no tasks
+select pg_temp.check((select count(*) from public.tasks) = 0, 'employee sees no unassigned tasks');
+
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+insert into public.task_assignments (company_id, task_id, employee_id, assigned_by)
+  select (select v from ids where k='acme'), (select v from ids where k='task1'), (select v from ids where k='carol_emp'), auth.uid();
+
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+select pg_temp.check((select count(*) from public.tasks) = 1, 'employee sees only assigned task');
+select pg_temp.check((select count(*) from public.notifications where type = 'task_assigned') = 1, 'assignment notification created');
+select pg_temp.check((select count(*) from public.activity_log) = 0, 'employee cannot read activity log');
+
+update public.tasks set status = 'in_progress', progress = 40, actual_hours = 3 where id = (select v from ids where k='task1');
+select pg_temp.check((select status from public.tasks where id = (select v from ids where k='task1')) = 'in_progress', 'employee updates own task status');
+
+do $$ begin
+  update public.tasks set estimated_hours = 1 where id = (select v from ids where k='task1');
+  raise exception 'ASSERTION FAILED: employee changed estimate';
+exception when insufficient_privilege then raise notice 'ok - employee cannot change estimate';
+end $$;
+
+do $$ begin
+  insert into public.tasks (company_id, title, created_by) select v, 'Sneaky', auth.uid() from ids where k='acme';
+  raise exception 'ASSERTION FAILED: employee created task';
+exception when insufficient_privilege then raise notice 'ok - employee cannot create tasks';
+end $$;
+
+do $$ begin
+  update public.employees set weekly_hours = 1 where id = (select v from ids where k='carol_emp');
+  if exists (select 1 from public.employees where id = (select v from ids where k='carol_emp') and weekly_hours = 1) then
+    raise exception 'ASSERTION FAILED: employee changed own hours';
+  end if;
+  raise notice 'ok - employee cannot change hours';
+end $$;
+
+insert into public.task_comments (company_id, task_id, author_id, body)
+  select (select v from ids where k='acme'), (select v from ids where k='task1'), auth.uid(), 'On it!';
+
+-- Carol can't self-promote
+with u as (update public.company_memberships set role = 'owner' where user_id = auth.uid() returning 1) select 1;
+select pg_temp.check(public.member_role((select v from ids where k='acme')) = 'employee', 'employee cannot self-promote');
+
+-- Completing a task notifies the creator
+update public.tasks set status = 'completed' where id = (select v from ids where k='task1');
+
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+select pg_temp.check((select count(*) from public.notifications where type = 'comment') = 1, 'comment notification for creator');
+select pg_temp.check((select count(*) from public.notifications where type = 'task_completed') = 1, 'completion notification for creator');
+select pg_temp.check((select completed_at is not null and progress = 100 from public.tasks where id = (select v from ids where k='task1')), 'completion fields set');
+select pg_temp.check((select count(*) from public.activity_log) >= 5, 'activity recorded');
+
+-- Dan joins as admin; admins cannot remove the owner ------------------------------
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000d');
+select public.accept_invitation('dan-token');
+select pg_temp.check(public.is_admin((select v from ids where k='acme')), 'dan is admin');
+do $$ begin
+  delete from public.company_memberships where user_id = '00000000-0000-0000-0000-00000000000a';
+  raise exception 'ASSERTION FAILED: admin removed owner';
+exception when insufficient_privilege then raise notice 'ok - owner cannot be removed';
+end $$;
+do $$ begin
+  update public.company_memberships set role = 'owner' where user_id = '00000000-0000-0000-0000-00000000000c';
+  raise exception 'ASSERTION FAILED: admin granted owner';
+exception when insufficient_privilege then raise notice 'ok - only owner grants owner';
+end $$;
+do $$ begin
+  update public.company_memberships set role = 'admin' where user_id = '00000000-0000-0000-0000-00000000000c';
+  raise exception 'ASSERTION FAILED: admin granted admin';
+exception when insufficient_privilege then raise notice 'ok - only owner grants admin';
+end $$;
+do $$ begin
+  insert into public.invitations (company_id, email, role, token_hash, invited_by)
+    select v, 'eve@acme.test', 'admin', repeat('e', 64), auth.uid() from ids where k='acme';
+  raise exception 'ASSERTION FAILED: admin created admin invitation';
+exception when insufficient_privilege then raise notice 'ok - only owner invites admins';
+end $$;
+update public.company_memberships set role = 'manager' where user_id = '00000000-0000-0000-0000-00000000000c';
+select pg_temp.check((select role from public.company_memberships where user_id = '00000000-0000-0000-0000-00000000000c') = 'manager', 'admin can promote employee to manager');
+update public.company_memberships set role = 'employee' where user_id = '00000000-0000-0000-0000-00000000000c';
+with u as (update public.companies set name = 'Renamed' returning 1) select 1;
+select pg_temp.check((select name from public.companies where id = (select v from ids where k='acme')) = 'Acme', 'admin cannot edit company profile (owner only)');
+update public.company_settings set threshold_high = 85 where company_id = (select v from ids where k='acme');
+select pg_temp.check((select threshold_high from public.company_settings where company_id = (select v from ids where k='acme')) = 85, 'admin updates workload settings');
+
+-- Deadline job (service role) -----------------------------------------------------
+select pg_temp.as_admin();
+update public.tasks set status = 'in_progress' where id = (select v from ids where k='task1');
+select pg_temp.check(public.generate_deadline_notifications() >= 1, 'deadline job runs');
+select pg_temp.check(public.generate_deadline_notifications() >= 1, 'deadline job idempotent');
+select pg_temp.check((select count(*) from public.notifications where type = 'overdue') = 1, 'one overdue notification (deduped)');
+
+-- Anonymous access ----------------------------------------------------------------
+set local role anon;
+do $$ begin
+  perform 1 from public.companies;
+  raise exception 'ASSERTION FAILED: anon read companies';
+exception when insufficient_privilege then raise notice 'ok - anon cannot read tables';
+end $$;
+
+-- Company deletion cascades even though the owner membership is protected ---------
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+delete from public.companies where id = (select v from ids where k='globex');
+select pg_temp.as_admin();
+select pg_temp.check(not exists (select 1 from public.companies where name = 'Globex'), 'owner can delete company (cascade)');
+
+\echo 'ALL SECURITY TESTS PASSED'
+rollback;
